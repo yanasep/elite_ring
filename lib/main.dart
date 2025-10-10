@@ -1,122 +1,310 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:window_manager/window_manager.dart';
+import 'package:hotkey_manager/hotkey_manager.dart';
+import 'package:screen_retriever/screen_retriever.dart';
+import 'package:path_provider/path_provider.dart';
+// import 'package:url_launcher/url_launcher.dart';
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await windowManager.ensureInitialized();
+
+  await windowManager.waitUntilReadyToShow(
+    const WindowOptions(
+      size: Size(300, 300),
+      backgroundColor: Colors.transparent,
+      skipTaskbar: true,
+      titleBarStyle: TitleBarStyle.hidden,
+    ),
+    () async => await windowManager.hide(),
+  );
+
+  final hotKey = HotKey(
+    key: LogicalKeyboardKey.space,
+    modifiers: [HotKeyModifier.control, HotKeyModifier.alt],
+  );
+
+  await hotKeyManager.register(
+    hotKey,
+    keyDownHandler: (_) async {
+      bool visible = await windowManager.isVisible();
+      if (visible) {
+        await windowManager.hide();
+      } else {
+        final mouse = await screenRetriever.getCursorScreenPoint();
+        const menuSize = Size(300, 300);
+        await windowManager.setSize(menuSize);
+        await windowManager.setPosition(
+          Offset(mouse.dx - menuSize.width / 2, mouse.dy - menuSize.height / 2),
+        );
+        await windowManager.show();
+        await windowManager.focus();
+      }
+    },
+  );
+
   runApp(const MyApp());
 }
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
-
-  // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Flutter Demo',
-      theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-      ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+    return const MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: ActionRing(),
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
-
+class ActionRing extends StatefulWidget {
+  const ActionRing({super.key});
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<ActionRing> createState() => _ActionRingState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+class _ActionRingState extends State<ActionRing>
+    with SingleTickerProviderStateMixin, WindowListener {
+  late AnimationController _controller;
+  List<_Action> _actions = [];
+  double _radius = 100;
+  bool _loading = true;
 
-  void _incrementCounter() {
-    setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
-    });
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 300),
+    );
+    windowManager.addListener(this);
+    _loadConfig();
+  }
+
+  Future<void> _loadConfig() async {
+    final dir = await getApplicationDocumentsDirectory();
+    final file = File('${dir.path}/elite_ring/config.json');
+    if (await file.exists()) {
+      final jsonStr = await file.readAsString();
+      final data = jsonDecode(jsonStr);
+      _radius = (data['radius'] ?? 100).toDouble();
+      _actions = (data['actions'] as List)
+          .map((a) => _Action(
+                icon: _iconFromName(a['icon']),
+                label: a['label'],
+                command: a['command'] ?? "",
+                onTap: () => _executeCommand(a['command']),
+              ))
+          .toList();    
+      } else {
+        // // fallback default
+        // _actions = [
+        //   _Action(icon: Icons.copy, label: "Copy", onTap: () {}),
+        //   _Action(icon: Icons.paste, label: "Paste", onTap: () {}),
+        //   _Action(icon: Icons.close, label: "Close", onTap: () async => windowManager.hide()),
+        // ];
+    }
+    setState(() => _loading = false);
+    _controller.forward();
+  }
+
+  IconData _iconFromName(String name) {
+    switch (name) {
+      case 'content_copy':
+        return Icons.content_copy;
+      case 'open_in_browser':
+        return Icons.open_in_browser;
+      case 'folder':
+        return Icons.folder;
+      case 'close':
+        return Icons.close;
+      default:
+        return Icons.blur_circular;
+    }
+  }
+
+  Future<void> _executeCommand(String? command) async {
+    if (command == null || command.isEmpty) return;
+    if (command == 'close') {
+      await windowManager.hide();
+      return;
+    }
+
+    if (command.startsWith('http://') || command.startsWith('https://')) {
+      // URLを開く
+      // await launchUrl(Uri.parse(command), mode: LaunchMode.externalApplication);
+    } else if (Directory(command).existsSync()) {
+      // フォルダを開く
+      await Process.start('explorer', [command]);
+    } else {
+      // コマンド実行
+      try {
+        await Process.start('cmd', ['/c', command], runInShell: true);
+      } catch (e) {
+        debugPrint('Command failed: $e');
+      }
+    }
+
+    await windowManager.hide();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    windowManager.removeListener(this);
+    super.dispose();
+  }
+
+  @override
+  void onWindowFocus() {
+    // ESCキーで閉じる
+    RawKeyboard.instance.addListener(_handleKey);
+  }
+
+  @override
+  void onWindowBlur() {
+    RawKeyboard.instance.removeListener(_handleKey);
+  }
+
+  void _handleKey(RawKeyEvent e) async {
+    if (e is RawKeyDownEvent && e.logicalKey == LogicalKeyboardKey.escape) {
+      await windowManager.hide();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
-    return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
-      ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
+    if (_loading) return const SizedBox();
+
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: () async => await windowManager.hide(),
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) {
+          final opacity = CurvedAnimation(
+            parent: _controller,
+            curve: Curves.easeOut,
+          ).value;
+          final rotation = Tween<double>(begin: -pi / 4, end: 0).transform(opacity);
+
+          return Opacity(
+            opacity: opacity,
+            child: Transform.rotate(
+              angle: rotation,
+              child: Center(
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    // 中央アイコン
+                    Container(
+                      width: 80,
+                      height: 80,
+                      decoration: BoxDecoration(
+                        color: Colors.blueAccent.withOpacity(0.8),
+                        shape: BoxShape.circle,
+                        boxShadow: const [
+                          BoxShadow(color: Colors.blueAccent, blurRadius: 20)
+                        ],
+                      ),
+                      child: const Icon(Icons.blur_circular,
+                          color: Colors.white, size: 40),
+                    ),
+                    // アクションボタン
+                    for (int i = 0; i < _actions.length; i++)
+                      _AnimatedRingButton(
+                        action: _actions[i],
+                        angle: (2 * pi / _actions.length) * i,
+                        radius: _radius * opacity,
+                      ),
+                  ],
+                ),
+              ),
             ),
-          ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+// =========================================================
+// ホバー対応リングボタン
+// =========================================================
+class _AnimatedRingButton extends StatefulWidget {
+  final _Action action;
+  final double angle;
+  final double radius;
+
+  const _AnimatedRingButton({
+    required this.action,
+    required this.angle,
+    required this.radius,
+  });
+
+  @override
+  State<_AnimatedRingButton> createState() => _AnimatedRingButtonState();
+}
+
+class _AnimatedRingButtonState extends State<_AnimatedRingButton> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final offset = Offset(
+      cos(widget.angle) * widget.radius,
+      sin(widget.angle) * widget.radius,
+    );
+
+    return Transform.translate(
+      offset: offset,
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          onTap: widget.action.onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            curve: Curves.easeOut,
+            width: _hovered ? 70 : 56,
+            height: _hovered ? 70 : 56,
+            decoration: BoxDecoration(
+              color: _hovered
+                  ? Colors.blueAccent.withOpacity(0.9)
+                  : Colors.black.withOpacity(0.7),
+              shape: BoxShape.circle,
+              boxShadow: [
+                if (_hovered)
+                  const BoxShadow(
+                      color: Colors.blueAccent, blurRadius: 20, spreadRadius: 2),
+              ],
+            ),
+            child: Icon(
+              widget.action.icon,
+              color: Colors.white,
+              size: _hovered ? 32 : 28,
+            ),
+          ),
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
-      ), // This trailing comma makes auto-formatting nicer for build methods.
     );
   }
+}
+
+class _Action {
+  final IconData icon;
+  final String label;
+  final String command;
+  final VoidCallback onTap;
+  _Action({
+    required this.icon,
+    required this.label,
+    required this.command,
+    required this.onTap,
+  });
 }

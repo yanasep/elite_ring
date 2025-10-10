@@ -36,10 +36,11 @@ dependencies:
   cupertino_icons: ^1.0.8
   ffi: ^2.1.4
   win32: ^5.15.0
-  bitsdojo_window: ^0.1.6
   window_manager: ^0.5.1
   hotkey_manager: ^0.2.3
-  flutter_acrylic: ^1.1.4
+  screen_retriever: ^0.2.0
+  path_provider: ^2.1.5
+  process_run: ^1.2.4
 
 dev_dependencies:
   flutter_test:
