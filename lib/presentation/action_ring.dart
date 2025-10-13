@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:elite_ring/data/providers.dart';
 import 'package:elite_ring/data/settings.dart';
 import 'package:elite_ring/presentation/action_button.dart';
+import 'package:elite_ring/presentation/center_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -69,7 +70,7 @@ class _ActionRingState extends ConsumerState<ActionRing>
             curve: Curves.easeOut,
           ).value;
           final rotation = Tween<double>(begin: -pi / 4, end: 0).transform(opacity);
-
+          
           return Opacity(
             opacity: opacity,
             child: Transform.rotate(
@@ -78,20 +79,21 @@ class _ActionRingState extends ConsumerState<ActionRing>
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    // 中央アイコン
-                    Container(
-                      width: 80,
-                      height: 80,
-                      decoration: BoxDecoration(
-                        color: Colors.blueAccent.withAlpha(204),
-                        shape: BoxShape.circle,
-                        boxShadow: const [
-                          BoxShadow(color: Colors.blueAccent, blurRadius: 20)
-                        ],
-                      ),
-                      child: const Icon(Icons.blur_circular,
-                          color: Colors.white, size: 40),
-                    ),
+                    CenterIcon(),
+                    // // 中央アイコン
+                    // Container(
+                    //   width: 80,
+                    //   height: 80,
+                    //   decoration: BoxDecoration(
+                    //     color: Colors.blueAccent.withAlpha(204),
+                    //     shape: BoxShape.circle,
+                    //     boxShadow: const [
+                    //       BoxShadow(color: Colors.blueAccent, blurRadius: 20)
+                    //     ],
+                    //   ),
+                    //   child: const Icon(Icons.blur_circular,
+                    //       color: Colors.white, size: 40),
+                    // ),
                     // アクションボタン
                     for (int i = 0; i < config.actions.length; i++)
                       ActionButton(
