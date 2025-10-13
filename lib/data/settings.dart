@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 
 class RingConfig {
   final List<ActionConfig> actions;
@@ -11,13 +10,13 @@ class RingConfig {
 }
 
 class ActionConfig {
-  final IconData icon;
+  final String iconCodeOrPath;
   final String label;
   final String command;
   final List<String> args;
 
   ActionConfig({
-    required this.icon,
+    required this.iconCodeOrPath,
     required this.label,
     required this.command,
     required this.args,

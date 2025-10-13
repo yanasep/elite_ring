@@ -31,33 +31,19 @@ class ConfigReposiroty extends AsyncNotifier<RingConfig> {
       final data = jsonDecode(jsonStr);
       double radius = (data['radius'] ?? 100).toDouble();
       var actionsList = data['actions'] as List;
-      var actions = await Future.wait(actionsList.map((a) async {
-        var icon = await _loadIcon(a['icon']);
+      var actions = actionsList.map((a) {
         return ActionConfig(
-                icon: icon,
-                label: a['label'],
-                command: a['command'] ?? "",
-                args: (a['args'] as List?)?.cast<String>() ?? []
-                );
-      }).toList());
+          iconCodeOrPath: a['icon'],
+          label: a['label'],
+          command: a['command'] ?? "",
+          args: (a['args'] as List?)?.cast<String>() ?? []
+          );
+      }).toList();
 
       return RingConfig(actions: actions, radius: radius);
     }
 
     return RingConfig(actions: []);
-  }
-    
-  Future<IconData> _loadIcon(String name) async {
-    
-    // var i = Icons.folder;
-    int? codePoint = int.tryParse(name);
-    if (codePoint != null) {
-      return IconData(codePoint, fontFamily: 'MaterialIcons');
-    }
-
-    // TODO: load from file
-
-    return Icons.error;
   }
 }
 
