@@ -32,7 +32,7 @@ class ConfigReposiroty extends AsyncNotifier<RingConfig> {
       double radius = (data['radius'] ?? 100).toDouble();
       var actionsList = data['actions'] as List;
       var actions = await Future.wait(actionsList.map((a) async {
-        var icon = await _loadIcon(a['label']);
+        var icon = await _loadIcon(a['icon']);
         return ActionConfig(
                 icon: icon,
                 label: a['label'],
@@ -48,6 +48,8 @@ class ConfigReposiroty extends AsyncNotifier<RingConfig> {
   }
     
   Future<IconData> _loadIcon(String name) async {
+    
+    // var i = Icons.folder;
     int? codePoint = int.tryParse(name);
     if (codePoint != null) {
       return IconData(codePoint, fontFamily: 'MaterialIcons');
@@ -55,7 +57,7 @@ class ConfigReposiroty extends AsyncNotifier<RingConfig> {
 
     // TODO: load from file
 
-    return Icons.blur_circular;
+    return Icons.error;
   }
 }
 

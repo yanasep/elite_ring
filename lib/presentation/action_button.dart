@@ -1,5 +1,3 @@
-import 'package:elite_ring/data/command.dart';
-import 'package:elite_ring/main.dart';
 import 'package:elite_ring/data/providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
