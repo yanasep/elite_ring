@@ -1,10 +1,13 @@
 
 import 'dart:io';
 
+import 'package:elite_ring/data/providers.dart';
 import 'package:elite_ring/data/settings_reposiroty.dart';
 import 'package:elite_ring/presentation/action_ring.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hotkey_manager/hotkey_manager.dart';
 import 'package:system_tray/system_tray.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -14,7 +17,7 @@ void main() async {
   await windowManager.ensureInitialized();
   WindowOptions windowOptions = const WindowOptions(
     // skipTaskbar: true,
-    size: Size(500, 500),
+    // size: windowSize,
     // backgroundColor: Colors.transparent,
     // titleBarStyle: TitleBarStyle.hidden,
   );
@@ -38,6 +41,21 @@ class _MyAppState extends ConsumerState<MyApp> {
   void initState() {
     super.initState();
     _initTray();
+
+    final hotKey = HotKey(
+      key: LogicalKeyboardKey.f4,
+      modifiers: [],
+    );
+
+    hotKeyManager.register(
+      hotKey,
+      keyDownHandler: (_) {
+        ref.read(isShowNotifierProvider.notifier).updateValue(true);
+      },
+      keyUpHandler: (_) {
+        ref.read(isShowNotifierProvider.notifier).updateValue(false);
+      }
+    );
   }
 
   @override

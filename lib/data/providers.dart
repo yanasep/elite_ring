@@ -12,4 +12,12 @@ final hoveredButtonIndexProvider =
     NotifierProvider<HoveredButtonIndexNotifier, int?>(HoveredButtonIndexNotifier.new);
 
 
-// class 
+class IsShowNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void updateValue(bool isShow) => state = isShow;
+}
+
+final isShowNotifierProvider =
+    NotifierProvider<IsShowNotifier, bool>(IsShowNotifier.new);

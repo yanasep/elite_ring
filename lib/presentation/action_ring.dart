@@ -6,6 +6,7 @@ import 'package:elite_ring/presentation/center_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 
 class ActionRingViewModel {
@@ -57,11 +58,14 @@ class _ActionRingState extends ConsumerState<ActionRing>
   @override
   Widget build(BuildContext context) {
     var config = widget.viewModel.config;
+    ref.listen(isShowNotifierProvider, (_, isShow) {
+      _onChangeShowHide(isShow);
+    });
 
-    var result = Listener(
-      behavior: HitTestBehavior.translucent,
-      onPointerHover: _onPointerMove,
-      onPointerUp: _onPointerUp,
+    var result = MouseRegion(
+      // behavior: HitTestBehavior.translucent,
+      onHover: _onPointerMove,
+      onExit: _onPointerExit,
       child: AnimatedBuilder(
         animation: _controller,
         builder: (context, _) {
@@ -124,6 +128,21 @@ class _ActionRingState extends ConsumerState<ActionRing>
     super.dispose();
   }
 
+  void _onChangeShowHide(bool isShow) async {
+      if (isShow) {
+        final mouse = await screenRetriever.getCursorScreenPoint();
+        const windowSize = Size(500, 500);
+        await windowManager.setPosition(
+          Offset(mouse.dx - windowSize.width / 2, mouse.dy - windowSize.height / 2),
+        );
+        await windowManager.show();
+        await windowManager.focus();
+      }
+      else {
+        windowManager.hide();
+      }
+  }
+
   void _executeCommand(ActionConfig action) {
     print("execute command ${action.command}");
   }
@@ -148,7 +167,11 @@ class _ActionRingState extends ConsumerState<ActionRing>
     ref.read(hoveredButtonIndexProvider.notifier).updateIndex(index);
   }
 
-  void _onPointerUp(PointerEvent e) {
+  void _onPointerExit(PointerEvent e) {
+    windowManager.hide();
+  }
+
+  void _onRelease() {
     final config = widget.viewModel.config;
     final index = ref.read(hoveredButtonIndexProvider);
     if (index != null) {
