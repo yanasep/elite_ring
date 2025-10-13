@@ -57,10 +57,15 @@ class _MyAppState extends ConsumerState<MyApp> {
     // ref.listen(ringControllerProvider, (_, state) => state.showSnackbarOnError(context));
 
     if (asyncConfig.hasError) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(asyncConfig.toString()))
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   SnackBar(content: Text(asyncConfig.toString()))
+      // );
+      // return SizedBox();
+      
+      return MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: Text(asyncConfig.error.toString(), style: TextStyle(fontSize: 14))
       );
-      return SizedBox();
     }
 
     var config = asyncConfig.requireValue;

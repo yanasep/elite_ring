@@ -8,18 +8,12 @@ class ActionButtonViewModel {
   final int index;
   final Offset offset;
   final String iconCodeOrPath;
-  // final ActionCommand command;
 
   const ActionButtonViewModel({
     required this.index,
     required this.offset,
-    required this.iconCodeOrPath,
-    // required this.command
+    required this.iconCodeOrPath
   });
-
-  void executeCommand() {
-    print("execute command $index");
-  }
 }
 
 class ActionButton extends ConsumerWidget {

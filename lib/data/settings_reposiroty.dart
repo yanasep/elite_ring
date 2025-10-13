@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:elite_ring/data/settings.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -29,7 +28,6 @@ class ConfigReposiroty extends AsyncNotifier<RingConfig> {
     if (await file.exists()) {
       final jsonStr = await file.readAsString();
       final data = jsonDecode(jsonStr);
-      double radius = (data['radius'] ?? 100).toDouble();
       var actionsList = data['actions'] as List;
       var actions = actionsList.map((a) {
         return ActionConfig(
@@ -39,8 +37,13 @@ class ConfigReposiroty extends AsyncNotifier<RingConfig> {
           args: (a['args'] as List?)?.cast<String>() ?? []
           );
       }).toList();
-
-      return RingConfig(actions: actions, radius: radius);
+      
+      return RingConfig(
+        actions: actions, 
+        radius: (data['radius'] as num?)?.toDouble(), 
+        innerRadius: (data['innerRadius'] as num?)?.toDouble(),
+        outerRadius: (data['outerRadius'] as num?)?.toDouble()
+        );
     }
 
     return RingConfig(actions: []);

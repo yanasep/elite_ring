@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:elite_ring/data/providers.dart';
 import 'package:elite_ring/data/settings.dart';
 import 'package:elite_ring/presentation/action_button.dart';
 import 'package:flutter/material.dart';
@@ -31,6 +32,7 @@ class ActionRing extends ConsumerStatefulWidget {
 class _ActionRingState extends ConsumerState<ActionRing> 
   with SingleTickerProviderStateMixin, WindowListener {
   
+  Offset _center = Offset.zero;
   late AnimationController _controller;
   
   @override
@@ -41,15 +43,24 @@ class _ActionRingState extends ConsumerState<ActionRing>
       duration: const Duration(milliseconds: 300),
     );
     windowManager.addListener(this);
+    
+    // ウィジェット中央を基準に
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      setState(() {
+        final box = context.findRenderObject() as RenderBox;
+        _center = box.size.center(Offset.zero);
+      });
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     var config = widget.viewModel.config;
 
-    var result = GestureDetector(
+    var result = Listener(
       behavior: HitTestBehavior.translucent,
-      onTap: () async => await windowManager.hide(),
+      onPointerHover: _onPointerMove,
+      onPointerUp: _onPointerUp,
       child: AnimatedBuilder(
         animation: _controller,
         builder: (context, _) {
@@ -86,9 +97,8 @@ class _ActionRingState extends ConsumerState<ActionRing>
                       ActionButton(
                         viewModel: ActionButtonViewModel(
                           index: i,
-                          offset: calcOffset(config.radius * opacity, i, config.actions.length),
+                          offset: _calcOffset(config.radius * opacity, i, config.actions.length),
                           iconCodeOrPath: config.actions[i].iconCodeOrPath,
-                          // command: _ringData.actions[i].command
                         )
                       ),
                   ],
@@ -112,6 +122,40 @@ class _ActionRingState extends ConsumerState<ActionRing>
     super.dispose();
   }
 
+  void _executeCommand(ActionConfig action) {
+    print("execute command ${action.command}");
+  }
+  
+  void _onPointerMove(PointerEvent e) {
+    final config = widget.viewModel.config;
+
+    final delta = e.localPosition - _center;
+
+    int? index;
+
+    if (delta.distanceSquared < config.innerRadius * config.innerRadius) {
+      index = null;
+    }
+    else if (delta.distanceSquared > config.outerRadius * config.outerRadius) {
+      index = null;
+    }
+    else {
+      index = _calcIndexFromPos(config.actions.length, _center, e.localPosition);
+    }
+
+    ref.read(hoveredButtonIndexProvider.notifier).updateIndex(index);
+  }
+
+  void _onPointerUp(PointerEvent e) {
+    final config = widget.viewModel.config;
+    final index = ref.read(hoveredButtonIndexProvider);
+    if (index != null) {
+      _executeCommand(config.actions[index]);
+    }
+    
+    windowManager.hide();
+  }
+
   @override
   void onWindowFocus() {
     // ESCキーで閉じる
@@ -131,13 +175,35 @@ class _ActionRingState extends ConsumerState<ActionRing>
 
     return false;
   }
-}
+  
+  Offset _calcOffset(double radius, int index, int count) {
+    double angle = -pi / 2 + (2 * pi / count) * index;
 
-Offset calcOffset(double radius, int index, int count) {
-  double angle = (2 * pi / count) * index;
+    return Offset(
+        cos(angle) * radius,
+        sin(angle) * radius,
+      );
+  }
+  
+  int? _calcIndexFromPos(int count, Offset center, Offset pos) {
+      final delta = pos - center;
 
-  return Offset(
-      cos(angle) * radius,
-      sin(angle) * radius,
-    );
+      if (delta == Offset.zero) {
+          return null;
+      }
+
+      final angleStep = 2 * pi / count;
+
+      var angle = atan2(delta.dy, delta.dx) + pi * 0.5;
+      angle += angleStep / 2;
+
+      if (angle < 0) {
+          angle += 2 * pi;
+      }
+      else if (angle > 2 * pi) {
+          angle -= 2 * pi;
+      }
+
+      return (angle / angleStep).floor();
+  }
 }

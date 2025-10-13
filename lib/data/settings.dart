@@ -2,11 +2,17 @@
 class RingConfig {
   final List<ActionConfig> actions;
   final double radius;
-  
+  final double innerRadius;
+  final double outerRadius;
+
   RingConfig({
     required this.actions,
-    this.radius = 100,
-  });
+    double? radius,
+    double? innerRadius,
+    double? outerRadius,
+    }) : radius = radius ?? 100,
+      innerRadius = innerRadius ?? 10,
+      outerRadius = outerRadius ?? 10;
 }
 
 class ActionConfig {
