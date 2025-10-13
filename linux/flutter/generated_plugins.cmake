@@ -5,6 +5,8 @@
 list(APPEND FLUTTER_PLUGIN_LIST
   hotkey_manager_linux
   screen_retriever_linux
+  system_tray
+  tray_manager
   window_manager
 )
 
