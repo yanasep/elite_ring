@@ -133,7 +133,7 @@ class _ActionRingState extends ConsumerState<ActionRing>
         _show();
       }
       else {
-        _hide();
+        _executeAndHide();
       }
   }
 
@@ -152,13 +152,17 @@ class _ActionRingState extends ConsumerState<ActionRing>
     _controller.forward(from: 0);
   }
 
-  void _hide() async {
+  void _executeAndHide() async {
 
     int? index = ref.read(hoveredButtonIndexProvider);
     if (index != null) {
       _executeCommand(widget.viewModel.config.actions[index]);
     }
 
+    _hide();
+  }
+
+  void _hide() async {
     _controller.reverse();
     await Future.delayed(const Duration(milliseconds: 500));
     await windowManager.hide();
@@ -191,38 +195,28 @@ class _ActionRingState extends ConsumerState<ActionRing>
   }
 
   void _onPointerExit(PointerEvent e) {
-    windowManager.hide();
+    _hide();
   }
 
-  void _onRelease() {
-    final config = widget.viewModel.config;
-    final index = ref.read(hoveredButtonIndexProvider);
-    if (index != null) {
-      _executeCommand(config.actions[index]);
-    }
-    
-    windowManager.hide();
-  }
+  // @override
+  // void onWindowFocus() {
+  //   // ESCキーで閉じる
+  //   HardwareKeyboard.instance.addHandler(_handleKey);
+  // }
 
-  @override
-  void onWindowFocus() {
-    // ESCキーで閉じる
-    HardwareKeyboard.instance.addHandler(_handleKey);
-  }
-
-  @override
-  void onWindowBlur() {
-    HardwareKeyboard.instance.removeHandler(_handleKey);
-  }
+  // @override
+  // void onWindowBlur() {
+  //   HardwareKeyboard.instance.removeHandler(_handleKey);
+  // }
   
-  bool _handleKey(KeyEvent e) {
-    if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.escape) {
-      windowManager.hide();
-      return true;
-    }
+  // bool _handleKey(KeyEvent e) {
+  //   if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.escape) {
+  //     _hide();
+  //     return true;
+  //   }
 
-    return false;
-  }
+  //   return false;
+  // }
   
   Offset _calcOffset(double radius, int index, int count) {
     double angle = -pi / 2 + (2 * pi / count) * index;

@@ -21,8 +21,12 @@ void main() async {
     size: windowSize,
     backgroundColor: Colors.transparent,
     titleBarStyle: TitleBarStyle.hidden,
+    windowButtonVisibility: false,
+    alwaysOnTop: true,
   );
-  windowManager.waitUntilReadyToShow(windowOptions);
+  await windowManager.waitUntilReadyToShow(windowOptions);
+  await windowManager.setHasShadow(false);
+  await windowManager.setAsFrameless();
 
   // for hot reload
   globalHotKeyManager.unregisterAll();
