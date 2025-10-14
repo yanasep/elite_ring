@@ -42,7 +42,7 @@ class _ActionRingState extends ConsumerState<ActionRing>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 300),
+      duration: const Duration(milliseconds: 250),
     );
     windowManager.addListener(this);
     
@@ -130,17 +130,40 @@ class _ActionRingState extends ConsumerState<ActionRing>
 
   void _onChangeShowHide(bool isShow) async {
       if (isShow) {
-        final mouse = await screenRetriever.getCursorScreenPoint();
-        const windowSize = Size(500, 500);
-        await windowManager.setPosition(
-          Offset(mouse.dx - windowSize.width / 2, mouse.dy - windowSize.height / 2),
-        );
-        await windowManager.show();
-        await windowManager.focus();
+        _show();
       }
       else {
-        windowManager.hide();
+        _hide();
       }
+  }
+
+  void _show() async {
+    final mouse = await screenRetriever.getCursorScreenPoint();
+    // const windowSize = Size(500, 500);
+    final windowSize = await windowManager.getSize();
+    await windowManager.setPosition(
+      Offset(mouse.dx - windowSize.width / 2, mouse.dy - windowSize.height / 2),
+    );
+
+    ref.read(hoveredButtonIndexProvider.notifier).updateIndex(null);
+
+    await windowManager.show();
+    await windowManager.focus();
+    _controller.forward(from: 0);
+  }
+
+  void _hide() async {
+
+    int? index = ref.read(hoveredButtonIndexProvider);
+    if (index != null) {
+      _executeCommand(widget.viewModel.config.actions[index]);
+    }
+
+    _controller.reverse();
+    await Future.delayed(const Duration(milliseconds: 500));
+    await windowManager.hide();
+    
+    ref.read(hoveredButtonIndexProvider.notifier).updateIndex(null);
   }
 
   void _executeCommand(ActionConfig action) {

@@ -4,24 +4,28 @@ import 'dart:io';
 import 'package:elite_ring/data/providers.dart';
 import 'package:elite_ring/data/settings_reposiroty.dart';
 import 'package:elite_ring/presentation/action_ring.dart';
+import 'package:elite_ring/util/global_hotkey_manager.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hotkey_manager/hotkey_manager.dart';
 import 'package:system_tray/system_tray.dart';
 import 'package:window_manager/window_manager.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  const windowSize = Size(500, 500);
+
   await windowManager.ensureInitialized();
   WindowOptions windowOptions = const WindowOptions(
-    // skipTaskbar: true,
-    // size: windowSize,
-    // backgroundColor: Colors.transparent,
-    // titleBarStyle: TitleBarStyle.hidden,
+    skipTaskbar: true,
+    size: windowSize,
+    backgroundColor: Colors.transparent,
+    titleBarStyle: TitleBarStyle.hidden,
   );
   windowManager.waitUntilReadyToShow(windowOptions);
+
+  // for hot reload
+  globalHotKeyManager.unregisterAll();
 
   runApp(ProviderScope(child: MyApp()));
 }
@@ -42,20 +46,13 @@ class _MyAppState extends ConsumerState<MyApp> {
     super.initState();
     _initTray();
 
-    final hotKey = HotKey(
-      key: LogicalKeyboardKey.f4,
-      modifiers: [],
-    );
-
-    hotKeyManager.register(
-      hotKey,
-      keyDownHandler: (_) {
+    globalHotKeyManager.registerHotKey([0x73], (event) { // F4 key
+      if (event == ComboEventType.down) {
         ref.read(isShowNotifierProvider.notifier).updateValue(true);
-      },
-      keyUpHandler: (_) {
+      } else if (event == ComboEventType.up) {
         ref.read(isShowNotifierProvider.notifier).updateValue(false);
       }
-    );
+    });
   }
 
   @override
