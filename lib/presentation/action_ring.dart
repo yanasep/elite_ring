@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:elite_ring/data/command.dart';
 import 'package:elite_ring/data/providers.dart';
 import 'package:elite_ring/data/settings.dart';
 import 'package:elite_ring/presentation/action_button.dart';
@@ -171,7 +172,7 @@ class _ActionRingState extends ConsumerState<ActionRing>
   }
 
   void _executeCommand(ActionConfig action) {
-    print("execute command ${action.command}");
+    CommandExecutor.execute(action.command, action.args);
   }
   
   void _onPointerMove(PointerEvent e) {
