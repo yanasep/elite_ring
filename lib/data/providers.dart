@@ -19,5 +19,5 @@ class IsShowNotifier extends Notifier<bool> {
   void updateValue(bool isShow) => state = isShow;
 }
 
-final isShowNotifierProvider =
+final isShowInputNotifierProvider =
     NotifierProvider<IsShowNotifier, bool>(IsShowNotifier.new);

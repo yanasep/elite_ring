@@ -32,6 +32,9 @@ void main() async {
   globalHotKeyManager.unregisterAll();
 
   runApp(ProviderScope(child: MyApp()));
+
+  // await Future.delayed(Duration(milliseconds: 100));
+  // await windowManager.hide();
 }
 
 class MyApp extends ConsumerStatefulWidget {
@@ -52,9 +55,9 @@ class _MyAppState extends ConsumerState<MyApp> {
 
     globalHotKeyManager.registerHotKey([0x73], (event) { // F4 key
       if (event == ComboEventType.down) {
-        ref.read(isShowNotifierProvider.notifier).updateValue(true);
+        ref.read(isShowInputNotifierProvider.notifier).updateValue(true);
       } else if (event == ComboEventType.up) {
-        ref.read(isShowNotifierProvider.notifier).updateValue(false);
+        ref.read(isShowInputNotifierProvider.notifier).updateValue(false);
       }
     });
   }

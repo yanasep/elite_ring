@@ -4,8 +4,8 @@ import 'package:elite_ring/data/providers.dart';
 import 'package:elite_ring/data/settings.dart';
 import 'package:elite_ring/presentation/action_button.dart';
 import 'package:elite_ring/presentation/center_icon.dart';
+import 'package:elite_ring/util/showing_state.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
@@ -37,13 +37,14 @@ class _ActionRingState extends ConsumerState<ActionRing>
   
   Offset _center = Offset.zero;
   late AnimationController _controller;
+  ShowingState _showingState = ShowingState.notInitialized;
   
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 250),
+      duration: const Duration(milliseconds: 0),
     );
     windowManager.addListener(this);
     
@@ -59,9 +60,10 @@ class _ActionRingState extends ConsumerState<ActionRing>
   @override
   Widget build(BuildContext context) {
     var config = widget.viewModel.config;
-    ref.listen(isShowNotifierProvider, (_, isShow) {
-      _onChangeShowHide(isShow);
+    ref.listen(isShowInputNotifierProvider, (_, isShow) {
+      _onChangeShowHideInput(isShow);
     });
+    // _onChangeShowHideInput(ref.read(isShowInputNotifierProvider));
 
     var result = MouseRegion(
       // behavior: HitTestBehavior.translucent,
@@ -117,6 +119,7 @@ class _ActionRingState extends ConsumerState<ActionRing>
       ),
     );
 
+    // _controller.stop();
     _controller.forward();
 
     return result;
@@ -129,46 +132,73 @@ class _ActionRingState extends ConsumerState<ActionRing>
     super.dispose();
   }
 
-  void _onChangeShowHide(bool isShow) async {
-      if (isShow) {
+  void _onChangeShowHideInput(bool isShow) async {
+    if (isShow) {
+      if (_showingState == ShowingState.hidden || _showingState == ShowingState.hideAnim) {
         _show();
       }
-      else {
-        _executeAndHide();
+    }
+    else {
+      if (_showingState == ShowingState.shown) {
+        _executeSelected();
       }
+      if (_showingState == ShowingState.shown || _showingState == ShowingState.showAnim) {
+        _hide();
+      }
+    }
   }
 
   void _show() async {
+    if (_showingState == ShowingState.shown || _showingState == ShowingState.showAnim) return;
+
+    _showingState = ShowingState.showAnim;
     final mouse = await screenRetriever.getCursorScreenPoint();
-    // const windowSize = Size(500, 500);
     final windowSize = await windowManager.getSize();
+    if (_showingState != ShowingState.showAnim) return;
     await windowManager.setPosition(
       Offset(mouse.dx - windowSize.width / 2, mouse.dy - windowSize.height / 2),
     );
+    if (_showingState != ShowingState.showAnim) return;
 
     ref.read(hoveredButtonIndexProvider.notifier).updateIndex(null);
 
     await windowManager.show();
+    if (_showingState != ShowingState.showAnim) return;
     await windowManager.focus();
+    if (_showingState != ShowingState.showAnim) return;
+    _controller.duration = Duration(milliseconds: 150);
     _controller.forward(from: 0);
+    await Future.delayed(_controller.duration ?? Duration.zero);
+    if (_showingState != ShowingState.showAnim) return;
+
+    _showingState = ShowingState.shown;
   }
 
-  void _executeAndHide() async {
-
+  void _executeSelected() async {
     int? index = ref.read(hoveredButtonIndexProvider);
     if (index != null) {
       _executeCommand(widget.viewModel.config.actions[index]);
     }
-
-    _hide();
   }
 
   void _hide() async {
-    _controller.reverse();
-    await Future.delayed(const Duration(milliseconds: 500));
-    await windowManager.hide();
+    if (_showingState == ShowingState.hidden || _showingState == ShowingState.hideAnim) return;
+    
+    _showingState = ShowingState.hideAnim;
+    bool isVisible = await windowManager.isVisible();
+    if (_showingState != ShowingState.hideAnim) return;
+    if (isVisible) {
+      _controller.duration = Duration(milliseconds: 250);
+      _controller.reverse();
+      
+      await Future.delayed(_controller.duration ?? Duration.zero);
+      if (_showingState != ShowingState.hideAnim) return;
+      await windowManager.hide();
+      if (_showingState != ShowingState.hideAnim) return;
+    }
     
     ref.read(hoveredButtonIndexProvider.notifier).updateIndex(null);
+    _showingState = ShowingState.hidden;
   }
 
   void _executeCommand(ActionConfig action) {
@@ -176,6 +206,8 @@ class _ActionRingState extends ConsumerState<ActionRing>
   }
   
   void _onPointerMove(PointerEvent e) {
+    if (_showingState != ShowingState.shown) return;
+
     final config = widget.viewModel.config;
 
     final delta = e.localPosition - _center;
@@ -198,26 +230,6 @@ class _ActionRingState extends ConsumerState<ActionRing>
   void _onPointerExit(PointerEvent e) {
     _hide();
   }
-
-  // @override
-  // void onWindowFocus() {
-  //   // ESCキーで閉じる
-  //   HardwareKeyboard.instance.addHandler(_handleKey);
-  // }
-
-  // @override
-  // void onWindowBlur() {
-  //   HardwareKeyboard.instance.removeHandler(_handleKey);
-  // }
-  
-  // bool _handleKey(KeyEvent e) {
-  //   if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.escape) {
-  //     _hide();
-  //     return true;
-  //   }
-
-  //   return false;
-  // }
   
   Offset _calcOffset(double radius, int index, int count) {
     double angle = -pi / 2 + (2 * pi / count) * index;
