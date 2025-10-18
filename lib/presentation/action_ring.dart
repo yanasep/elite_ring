@@ -33,10 +33,11 @@ class ActionRing extends ConsumerStatefulWidget {
 }
 
 class _ActionRingState extends ConsumerState<ActionRing> 
-  with SingleTickerProviderStateMixin, WindowListener {
+  with TickerProviderStateMixin, WindowListener {
   
   Offset _center = Offset.zero;
   late AnimationController _controller;
+  late AnimationController _executionController;
   ShowingState _showingState = ShowingState.notInitialized;
   
   @override
@@ -46,6 +47,11 @@ class _ActionRingState extends ConsumerState<ActionRing>
       vsync: this,
       duration: const Duration(milliseconds: 0),
     );
+    _executionController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 400),
+    );
+
     windowManager.addListener(this);
     
     // ウィジェット中央を基準に
@@ -59,6 +65,8 @@ class _ActionRingState extends ConsumerState<ActionRing>
 
   @override
   Widget build(BuildContext context) {
+    final executedIndex = ref.watch(executedButtonIndexProvider);
+
     var config = widget.viewModel.config;
     ref.listen(isShowInputNotifierProvider, (_, isShow) {
       _onChangeShowHideInput(isShow);
@@ -71,10 +79,13 @@ class _ActionRingState extends ConsumerState<ActionRing>
       onExit: _onPointerExit,
       child: AnimatedBuilder(
         animation: _controller,
-        builder: (context, _) {
-          final opacity = CurvedAnimation(
+        builder: (context, child) {
+          final showOpacity = CurvedAnimation(
             parent: _controller,
             curve: Curves.easeOut,
+          ).value;
+          final executionOpacity = 1.0 - CurvedAnimation(
+            parent: _executionController, curve: Curves.easeOut
           ).value;
           final rotation = Tween<double>(begin: -pi / 4, end: 0).transform(opacity);
           
@@ -85,31 +96,22 @@ class _ActionRingState extends ConsumerState<ActionRing>
               child: Center(
                 child: Stack(
                   alignment: Alignment.center,
-                  children: [
-                    CenterIcon(),
-                    // // 中央アイコン
-                    // Container(
-                    //   width: 80,
-                    //   height: 80,
-                    //   decoration: BoxDecoration(
-                    //     color: Colors.blueAccent.withAlpha(204),
-                    //     shape: BoxShape.circle,
-                    //     boxShadow: const [
-                    //       BoxShadow(color: Colors.blueAccent, blurRadius: 20)
-                    //     ],
-                    //   ),
-                    //   child: const Icon(Icons.blur_circular,
-                    //       color: Colors.white, size: 40),
-                    // ),
+                  children: <Widget>[
+                    if (executedIndex == null)
+                      Opacity(
+                        opacity: executionOpacity,
+                        child: CenterIcon()
+                      ),
                     // アクションボタン
                     for (int i = 0; i < config.actions.length; i++)
                       ActionButton(
                         viewModel: ActionButtonViewModel(
                           index: i,
                           offset: _calcOffset(config.radius * opacity, i, config.actions.length),
-                          iconCodeOrPath: config.actions[i].iconCodeOrPath,
+                          iconCodeOrPath: config.actions[i].iconCodeOrPath
                         )
                       ),
+                    
                   ],
                 ),
               ),
@@ -118,15 +120,28 @@ class _ActionRingState extends ConsumerState<ActionRing>
         },
       ),
     );
-
-    // _controller.stop();
-    _controller.forward();
-
+    
+    if (_showingState == ShowingState.showAnim) {
+      _controller.forward();
+    }
+    
     return result;
+  }
+
+  double get opacity {
+    final showOpacity = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOut,
+    ).value;
+    final executionOpacity = 1.0 - CurvedAnimation(
+      parent: _executionController, curve: Curves.easeOut
+    ).value;
+    return showOpacity * executionOpacity;
   }
 
   @override
   void dispose() {
+    _executionController.dispose();
     _controller.dispose();
     windowManager.removeListener(this);
     super.dispose();
@@ -140,10 +155,10 @@ class _ActionRingState extends ConsumerState<ActionRing>
     }
     else {
       if (_showingState == ShowingState.shown) {
-        _executeSelected();
-      }
-      if (_showingState == ShowingState.shown || _showingState == ShowingState.showAnim) {
-        _hide();
+        final executed = await _executeSelected();
+        _hide(executed: executed);
+      } else if (_showingState == ShowingState.showAnim) {
+        _hide(executed: false);
       }
     }
   }
@@ -174,27 +189,40 @@ class _ActionRingState extends ConsumerState<ActionRing>
     _showingState = ShowingState.shown;
   }
 
-  void _executeSelected() async {
+  Future<bool> _executeSelected() async {
     int? index = ref.read(hoveredButtonIndexProvider);
     if (index != null) {
+      ref.read(executedButtonIndexProvider.notifier).updateIndex(index);
       _executeCommand(widget.viewModel.config.actions[index]);
+      return true;
     }
+    return false;
   }
 
-  void _hide() async {
+  void _hide({bool executed = false}) async {
     if (_showingState == ShowingState.hidden || _showingState == ShowingState.hideAnim) return;
     
     _showingState = ShowingState.hideAnim;
     bool isVisible = await windowManager.isVisible();
     if (_showingState != ShowingState.hideAnim) return;
     if (isVisible) {
-      _controller.duration = Duration(milliseconds: 250);
-      _controller.reverse();
-      
-      await Future.delayed(_controller.duration ?? Duration.zero);
-      if (_showingState != ShowingState.hideAnim) return;
+      if (executed) {
+        _executionController.forward(from: 0);
+        await Future.delayed(_executionController.duration!);
+        if (_showingState != ShowingState.hideAnim) return;
+      } else {
+        _controller.duration = Duration(milliseconds: 250);
+        _controller.reverse();
+        
+        await Future.delayed(_controller.duration ?? Duration.zero);
+        if (_showingState != ShowingState.hideAnim) return;
+      }
+
       await windowManager.hide();
       if (_showingState != ShowingState.hideAnim) return;
+
+      _executionController.reset();
+      ref.read(executedButtonIndexProvider.notifier).updateIndex(null);
     }
     
     ref.read(hoveredButtonIndexProvider.notifier).updateIndex(null);

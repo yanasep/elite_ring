@@ -26,28 +26,47 @@ class ActionButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     
+    final executedIndex = ref.watch(executedButtonIndexProvider);
     final hoveredIndex = ref.watch(hoveredButtonIndexProvider);
-    bool hovered = hoveredIndex == viewModel.index;
+    final isHovered = hoveredIndex == viewModel.index;
+    final isSelfExecuted = executedIndex == viewModel.index;
+    final isOtherExecuted = executedIndex != null && !isSelfExecuted;
+
+    final size = isHovered || isSelfExecuted ? 70.0 : 56.0;
+    final iconSize = isHovered || isSelfExecuted ? 32.0 : 28.0;
+    final color = isHovered || isSelfExecuted
+        ? Colors.blueAccent.withAlpha(230)
+        : Colors.black.withAlpha(178);
     
     return Transform.translate(
       offset: viewModel.offset,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
+      child: AnimatedScale(
+        scale: isSelfExecuted ? 1.5 : 1.0,
+        duration: const Duration(milliseconds: 250),
         curve: Curves.easeOut,
-        width: hovered ? 70 : 56,
-        height: hovered ? 70 : 56,
-        decoration: BoxDecoration(
-          color: hovered
-              ? Colors.blueAccent.withAlpha(230)
-              : Colors.black.withAlpha(178),
-          shape: BoxShape.circle,
-          boxShadow: [
-            if (hovered)
-              const BoxShadow(
-                  color: Colors.blueAccent, blurRadius: 20, spreadRadius: 2),
-          ],
+        child: AnimatedOpacity(
+          opacity: isSelfExecuted || isOtherExecuted ? 0.0 : 1.0,
+          duration: isSelfExecuted ? const Duration(milliseconds: 250) : const Duration(milliseconds: 150),
+          curve: isSelfExecuted ? Curves.easeIn : Curves.easeOut,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            curve: Curves.easeOut,
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+              boxShadow: [
+                if (isHovered || isSelfExecuted)
+                  const BoxShadow(
+                      color: Colors.blueAccent,
+                      blurRadius: 20,
+                      spreadRadius: 2),
+              ],
+            ),
+            child: _createIconWidget(viewModel.iconCodeOrPath, iconSize),
+          ),
         ),
-        child: _createIconWidget(viewModel.iconCodeOrPath, hovered ? 32 : 28),
       ),
     );
   }

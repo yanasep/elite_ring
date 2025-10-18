@@ -1,7 +1,7 @@
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-class HoveredButtonIndexNotifier extends Notifier<int?> {
+class IntValueNotifier extends Notifier<int?> {
   @override
   int? build() => null;
 
@@ -9,7 +9,10 @@ class HoveredButtonIndexNotifier extends Notifier<int?> {
 }
 
 final hoveredButtonIndexProvider =
-    NotifierProvider<HoveredButtonIndexNotifier, int?>(HoveredButtonIndexNotifier.new);
+    NotifierProvider<IntValueNotifier, int?>(IntValueNotifier.new);
+
+final executedButtonIndexProvider =
+    NotifierProvider<IntValueNotifier, int?>(IntValueNotifier.new);
 
 
 class IsShowNotifier extends Notifier<bool> {
