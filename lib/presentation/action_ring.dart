@@ -80,10 +80,6 @@ class _ActionRingState extends ConsumerState<ActionRing>
       child: AnimatedBuilder(
         animation: _controller,
         builder: (context, child) {
-          final showOpacity = CurvedAnimation(
-            parent: _controller,
-            curve: Curves.easeOut,
-          ).value;
           final executionOpacity = 1.0 - CurvedAnimation(
             parent: _executionController, curve: Curves.easeOut
           ).value;
@@ -165,6 +161,11 @@ class _ActionRingState extends ConsumerState<ActionRing>
 
   void _show() async {
     if (_showingState == ShowingState.shown || _showingState == ShowingState.showAnim) return;
+    
+    ref.read(executedButtonIndexProvider.notifier).updateIndex(null);
+    ref.read(hoveredButtonIndexProvider.notifier).updateIndex(null);
+    _controller.reset();
+    _executionController.reset();
 
     _showingState = ShowingState.showAnim;
     final mouse = await screenRetriever.getCursorScreenPoint();
@@ -214,17 +215,17 @@ class _ActionRingState extends ConsumerState<ActionRing>
         _controller.duration = Duration(milliseconds: 250);
         _controller.reverse();
         
-        await Future.delayed(_controller.duration ?? Duration.zero);
+        await Future.delayed(_controller.duration!);
         if (_showingState != ShowingState.hideAnim) return;
       }
 
       await windowManager.hide();
       if (_showingState != ShowingState.hideAnim) return;
-
-      _executionController.reset();
-      ref.read(executedButtonIndexProvider.notifier).updateIndex(null);
     }
     
+    _controller.reset();
+    _executionController.reset();
+    ref.read(executedButtonIndexProvider.notifier).updateIndex(null);
     ref.read(hoveredButtonIndexProvider.notifier).updateIndex(null);
     _showingState = ShowingState.hidden;
   }
