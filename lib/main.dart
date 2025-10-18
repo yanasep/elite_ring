@@ -131,6 +131,9 @@ class _MyAppState extends ConsumerState<MyApp> {
   }
 
   void _refresh() {
-    ref.read(configRepositoryProvider.notifier).loadSettings();    
+    ref.read(configRepositoryProvider.notifier).loadSettings();
+    ref.read(isShowInputNotifierProvider.notifier).updateValue(false);
+    ref.read(hoveredButtonIndexProvider.notifier).updateIndex(null);
+    ref.read(executedButtonIndexProvider.notifier).updateIndex(null);
   }
 }

@@ -145,7 +145,7 @@ class _ActionRingState extends ConsumerState<ActionRing>
 
   void _onChangeShowHideInput(bool isShow) async {
     if (isShow) {
-      if (_showingState == ShowingState.hidden || _showingState == ShowingState.hideAnim) {
+      if (_showingState == ShowingState.hidden || _showingState == ShowingState.hideAnim || _showingState == ShowingState.notInitialized) {
         _show();
       }
     }
