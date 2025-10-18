@@ -67,12 +67,18 @@ class _MyAppState extends ConsumerState<MyApp> {
     final asyncConfig = ref.watch(configRepositoryProvider);
 
     if (asyncConfig.isLoading) {
-      return SizedBox(
-        width: 50,
-        height: 50,
-        child: CircularProgressIndicator(
-          strokeWidth: 7.0,
-        )
+      return const MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: Center(
+            child: SizedBox(
+              width: 50,
+              height: 50,
+              child: CircularProgressIndicator(strokeWidth: 7.0),
+            ),
+          ),
+        ),
       );
     }
     
