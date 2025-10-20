@@ -65,7 +65,6 @@ class _ActionRingState extends ConsumerState<ActionRing>
 
   @override
   Widget build(BuildContext context) {
-    final executedIndex = ref.watch(executedButtonIndexProvider);
 
     var config = widget.viewModel.config;
     ref.listen(isShowInputNotifierProvider, (_, isShow) {
