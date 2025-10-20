@@ -1,5 +1,6 @@
 
 import 'dart:io';
+import 'dart:ui';
 
 import 'package:elite_ring/data/providers.dart';
 import 'package:elite_ring/data/settings_reposiroty.dart';
@@ -8,6 +9,7 @@ import 'package:elite_ring/util/global_hotkey_manager.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:system_tray/system_tray.dart';
+import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
 
 void main() async {
@@ -66,47 +68,46 @@ class _MyAppState extends ConsumerState<MyApp> {
   Widget build(BuildContext context) {
     final asyncConfig = ref.watch(configRepositoryProvider);
 
-    if (asyncConfig.isLoading) {
-      return const MaterialApp(
-        debugShowCheckedModeBanner: false,
-        home: Scaffold(
-          backgroundColor: Colors.transparent,
-          body: Center(
-            child: SizedBox(
-              width: 50,
-              height: 50,
-              child: CircularProgressIndicator(strokeWidth: 7.0),
-            ),
-          ),
-        ),
-      );
-    }
-    
-    // ref.listen(ringControllerProvider, (_, state) => state.showSnackbarOnError(context));
-
-    if (asyncConfig.hasError) {
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   SnackBar(content: Text(asyncConfig.toString()))
-      // );
-      // return SizedBox();
-      
-      return MaterialApp(
-        debugShowCheckedModeBanner: false,
-        home: Text(asyncConfig.error.toString(), style: TextStyle(fontSize: 14))
-      );
-    }
-
-    var config = asyncConfig.requireValue;
-
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      home: ActionRing(viewModel: ActionRingViewModel(config: config)),
+      home: asyncConfig.when(
+        loading: () {
+          final isShow = ref.read(isShowInputNotifierProvider);
+          if (isShow) {
+            // When reloading with the ring visible, position the loader at the cursor
+            return FutureBuilder<List<OffsetBase>>(
+              future: Future.wait([ screenRetriever.getCursorScreenPoint(), windowManager.getSize() ]),
+              builder: (context, snapshot) {
+                if (snapshot.hasData) {
+                  final mousePos = snapshot.data![0] as Offset;
+                  final windowSize = snapshot.data![1] as Size;
+                  windowManager.setPosition(Offset(
+                      mousePos.dx - windowSize.width / 2,
+                      mousePos.dy - windowSize.height / 2));
+                }
+                return const _LoadingWidget();
+              },
+            );
+          }
+          // On initial load, center the window before showing the loader
+          return FutureBuilder(
+            future: windowManager.center(),
+            builder: (context, snapshot) {
+              return const _LoadingWidget();
+            },
+          );
+        },
+        error: (err, stack) =>
+            Text(err.toString(), style: const TextStyle(fontSize: 14)),
+        data: (config) =>
+            ActionRing(viewModel: ActionRingViewModel(config: config)),
+      ),
     );
   }
-  
+
   Future<void> _initTray() async {
     final SystemTray systemTray = SystemTray();
-    
+
     final iconPath = Platform.isWindows ? 'assets/tray_icon.ico' : 'assets/tray_icon.png';
 
     await systemTray.initSystemTray(
@@ -114,7 +115,7 @@ class _MyAppState extends ConsumerState<MyApp> {
       iconPath: iconPath,
       toolTip: "Elite Ring",
     );
-    
+
     // create context menu
     final Menu menu = Menu();
     await menu.buildFrom([
@@ -135,5 +136,23 @@ class _MyAppState extends ConsumerState<MyApp> {
     ref.read(isShowInputNotifierProvider.notifier).updateValue(false);
     ref.read(hoveredButtonIndexProvider.notifier).updateIndex(null);
     ref.read(executedButtonIndexProvider.notifier).updateIndex(null);
+  }
+}
+
+class _LoadingWidget extends StatelessWidget {
+  const _LoadingWidget();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      backgroundColor: Colors.transparent,
+      body: Center(
+        child: SizedBox(
+          width: 50,
+          height: 50,
+          child: CircularProgressIndicator(strokeWidth: 7.0),
+        ),
+      ),
+    );
   }
 }
