@@ -210,7 +210,7 @@ class _ActionRingState extends ConsumerState<ActionRing>
         await Future.delayed(_executionController.duration!);
         if (_showingState != ShowingState.hideAnim) return;
       } else {
-        _controller.duration = Duration(milliseconds: 250);
+        _controller.duration = Duration(milliseconds: 150);
         _controller.reverse();
         
         await Future.delayed(_controller.duration!);
@@ -229,7 +229,7 @@ class _ActionRingState extends ConsumerState<ActionRing>
   }
 
   void _executeCommand(ActionConfig action) {
-    CommandExecutor.execute(action.command, action.args);
+    CommandExecutor.execute(action.command);
   }
   
   void _onPointerMove(PointerEvent e) {

@@ -18,13 +18,11 @@ class RingConfig {
 class ActionConfig {
   final String iconCodeOrPath;
   final String label;
-  final String command;
-  final List<String> args;
+  final Map<String, dynamic> command;
 
   ActionConfig({
     required this.iconCodeOrPath,
     required this.label,
-    required this.command,
-    required this.args,
+    required this.command
   });
 }

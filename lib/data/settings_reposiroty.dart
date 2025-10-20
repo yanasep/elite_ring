@@ -33,8 +33,7 @@ class ConfigReposiroty extends AsyncNotifier<RingConfig> {
         return ActionConfig(
           iconCodeOrPath: a['icon'],
           label: a['label'],
-          command: a['command'] ?? "",
-          args: (a['args'] as List?)?.cast<String>() ?? []
+          command: a['command'] as Map<String, dynamic>,
           );
       }).toList();
       
