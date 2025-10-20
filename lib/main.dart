@@ -98,7 +98,7 @@ class _MyAppState extends ConsumerState<MyApp> {
           );
         },
         error: (err, stack) =>
-            Text(err.toString(), style: const TextStyle(fontSize: 14)),
+            Container(color: Colors.white, child: Text(err.toString(), style: const TextStyle(fontSize: 14))),
         data: (config) =>
             ActionRing(viewModel: ActionRingViewModel(config: config)),
       ),
@@ -120,6 +120,7 @@ class _MyAppState extends ConsumerState<MyApp> {
     final Menu menu = Menu();
     await menu.buildFrom([
       MenuItemLabel(label: 'Refresh', onClicked: (menuItem) => _refresh()),
+      MenuItemLabel(label: 'Exit', onClicked: (menuItem) => _exit()),
     ]);
 
     await systemTray.setContextMenu(menu);
@@ -136,6 +137,10 @@ class _MyAppState extends ConsumerState<MyApp> {
     ref.read(isShowInputNotifierProvider.notifier).updateValue(false);
     ref.read(hoveredButtonIndexProvider.notifier).updateIndex(null);
     ref.read(executedButtonIndexProvider.notifier).updateIndex(null);
+  }
+
+  void _exit() {
+    exit(0);
   }
 }
 
