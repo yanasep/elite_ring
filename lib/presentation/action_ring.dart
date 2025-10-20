@@ -93,11 +93,6 @@ class _ActionRingState extends ConsumerState<ActionRing>
                 child: Stack(
                   alignment: Alignment.center,
                   children: <Widget>[
-                    if (executedIndex == null)
-                      Opacity(
-                        opacity: executionOpacity,
-                        child: CenterIcon()
-                      ),
                     // アクションボタン
                     for (int i = 0; i < config.actions.length; i++)
                       ActionButton(
@@ -107,7 +102,10 @@ class _ActionRingState extends ConsumerState<ActionRing>
                           iconCodeOrPath: config.actions[i].iconCodeOrPath
                         )
                       ),
-                    
+                    Opacity(
+                      opacity: executionOpacity,
+                      child: CenterIcon()
+                    ),
                   ],
                 ),
               ),
