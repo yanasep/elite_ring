@@ -1,5 +1,7 @@
+import 'dart:io';
 import 'dart:math';
-import 'package:elite_ring/data/command.dart';
+import 'package:elite_ring/data/command_executor.dart';
+import 'package:elite_ring/data/command_executor_win.dart';
 import 'package:elite_ring/data/providers.dart';
 import 'package:elite_ring/data/settings.dart';
 import 'package:elite_ring/presentation/action_button.dart';
@@ -228,7 +230,15 @@ class _ActionRingState extends ConsumerState<ActionRing>
   }
 
   void _executeCommand(ActionConfig action) {
-    CommandExecutor.execute(action.command);
+    CommandExecutor executor;
+
+    if (Platform.isWindows) {
+      executor = CommandExecutorWindows();
+    } else {
+      throw UnsupportedError('Unsupported platform');
+    }
+    
+    executor.execute(action.command);
   }
   
   void _onPointerMove(PointerEvent e) {
