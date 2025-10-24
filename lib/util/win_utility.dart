@@ -7,6 +7,13 @@ import 'package:win32/win32.dart';
 import 'package:win32_registry/win32_registry.dart';
 import 'package:path/path.dart' as p;
 
+int findWindowByClass(String className) {
+  final windowNamePtr = TEXT(className);
+  final hwnd = FindWindow(windowNamePtr, nullptr);
+  free(windowNamePtr);
+  return hwnd;
+}
+
 /// hwndからexeファイル名を取得
 String getExePathFromHwnd(int hwnd) {
   final processIdPtr = calloc<Uint32>();
@@ -71,6 +78,13 @@ List<int> findWindowsByExePath(String targetExePath) {
 }
 
 int _enumWindowProc(int hwnd, int lParam) {
+  // if (IsWindowVisible(hwnd) == 0 || IsIconic(hwnd) == 0) {
+  //   return TRUE;
+  // }
+  if (IsWindowVisible(hwnd) == 0) {
+    return TRUE;
+  }
+
   final processIdPtr = calloc<Uint32>();
   GetWindowThreadProcessId(hwnd, processIdPtr);
   final processId = processIdPtr.value;
@@ -92,9 +106,13 @@ int _enumWindowProc(int hwnd, int lParam) {
   if (len > 0) {
     final exePath = buffer.toDartString().toLowerCase();
     final normPath = p.normalize(exePath);
-    if (normPath == _EnumWindowsStore.targetPathNorm && IsIconic(hwnd) != 0) {
+
+    if (normPath == _EnumWindowsStore.targetPathNorm) {
       _EnumWindowsStore.hwndList.add(hwnd);
     }
+  }
+  else {
+    debugPrint("no windows");
   }
 
   free(buffer);
@@ -107,6 +125,14 @@ int _enumWindowProc(int hwnd, int lParam) {
 class _EnumWindowsStore {
   static List<int> hwndList = [];
   static String targetPathNorm = '';
+}
+
+String getWindowTitle(int hwnd) {
+    final titleBuffer = wsalloc(MAX_PATH);
+    GetWindowText(hwnd, titleBuffer, 256);
+    final title = titleBuffer.toDartString();
+    free(titleBuffer);
+    return title;
 }
 
 /// デフォルトブラウザのexe名を取得
@@ -129,4 +155,33 @@ String getDefaultBrowserExePath() {
     debugPrint('Failed to get default browser: $e');
     return '';
   }
+}
+
+// 一時的に結果を格納する変数
+int _pidFoundHwnd = 0;
+int _pidTargetPid = 0;
+
+/// 指定PIDのトップレベルウィンドウを検索
+int findWindowForPid(int targetPid) {
+  _pidFoundHwnd = 0;
+  _pidTargetPid = targetPid;
+
+  final callbackPtr =
+      Pointer.fromFunction<WNDENUMPROC>(_enumWindowsProc, FALSE);
+  EnumWindows(callbackPtr, 0);
+
+  return _pidFoundHwnd;
+}
+
+int _enumWindowsProc(int hwnd, int lParam) {
+  final pidPtr = calloc<Uint32>();
+  GetWindowThreadProcessId(hwnd, pidPtr);
+  final pid = pidPtr.value;
+  calloc.free(pidPtr);
+
+  if (pid == _pidTargetPid && IsWindowVisible(hwnd) != 0) {
+    _pidTargetPid = hwnd;
+    return FALSE; // 停止
+  }
+  return TRUE; // 続行
 }

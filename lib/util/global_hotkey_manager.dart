@@ -48,10 +48,10 @@ class GlobalHotKeyManager {
 
         if (isPressedNow && !combo.isActive) {
           combo.isActive = true;
-          combo.callback?.call(ComboEventType.down);
+          combo.callback.call(ComboEventType.down);
         } else if (!isPressedNow && combo.isActive) {
           combo.isActive = false;
-          combo.callback?.call(ComboEventType.up);
+          combo.callback.call(ComboEventType.up);
         }
       }
     });
