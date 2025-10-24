@@ -67,6 +67,7 @@ class CommandExecutorWindows implements CommandExecutor {
         }
         moveActiveWindowToNextMonitor(moveRight: moveRight, count: moveCount);
       }
+      // moveWindowToMonitor(hwnd, targetMonitorIndex: mouseMon);
     }
   }
 
@@ -87,7 +88,7 @@ class CommandExecutorWindows implements CommandExecutor {
       throw Exception('タイムアウト: ウィンドウが見つかりませんでした。');
     }
 
-    print('Found window handle: 0x${hwnd.toRadixString(16)}');
+    debugPrint('Found window handle: 0x${hwnd.toRadixString(16)}');
     return hwnd;
   }
 

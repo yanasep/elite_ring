@@ -141,3 +141,30 @@ void moveActiveWindowToNextMonitor({required bool moveRight, int count = 1}) {
     debugPrint("SendInput succeeded");
   }
 }
+
+// /// ウィンドウを指定のモニターに移動
+// void moveWindowToMonitor(int hwnd, {required int targetMonitorIndex}) {
+//   final monitors = getAllMonitors();
+
+//   // ウィンドウの現在位置を取得
+//   final rect = calloc<RECT>();
+//   GetWindowRect(hwnd, rect);
+
+//   final nextMonitor = monitors[targetMonitorIndex];
+
+//   // ウィンドウサイズを維持して、左上位置を変更
+//   final width = rect.ref.right - rect.ref.left;
+//   final height = rect.ref.bottom - rect.ref.top;
+
+//   SetWindowPos(
+//     hwnd,
+//     NULL,
+//     nextMonitor.rect.left + 50, // 少し余白を持たせて配置
+//     nextMonitor.rect.top + 50,
+//     width,
+//     height,
+//     SWP_NOZORDER | SWP_NOACTIVATE,
+//   );
+
+//   calloc.free(rect);
+// }
