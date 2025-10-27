@@ -30,17 +30,7 @@ class CommandExecutorWindows implements CommandExecutor {
     }
 
     if (hwnd != 0) {
-      debugPrint("Window found with handle: $hwnd. Focusing it.");
-      // if (IsIconic(hwnd)) {
-      //   ShowWindow(hwnd, SW_RESTORE);
-      // }
-      ShowWindow(hwnd, SW_MINIMIZE);
-      ShowWindow(hwnd, SW_RESTORE);
-      // SetActiveWindow(hwnd);
-      // SetForegroundWindow(hwnd);
-      debugPrint("set active ${GetForegroundWindow()}");
-
-      await Future.delayed(const Duration(milliseconds: 1500));
+      bringWindowToFront(hwnd);
     }
     else {
       debugPrint("Window not found. Running a new process.");

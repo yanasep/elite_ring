@@ -63,13 +63,13 @@ String getExePathFromHwnd(int hwnd) {
 /// 指定exe名の全てのウィンドウのhwndを取得
 List<int> findWindowsByExePath(String targetExePath) {
   final hwndList = <int>[];
-  final targetPathNorm = p.normalize(targetExePath.toLowerCase());
+  final targetExe = p.basename(targetExePath.toLowerCase());
 
   final enumProc = Pointer.fromFunction<WNDENUMPROC>(_enumWindowProc, 0);
   final param = calloc<Uint64>();
 
   _EnumWindowsStore.hwndList = hwndList;
-  _EnumWindowsStore.targetPathNorm = targetPathNorm;
+  _EnumWindowsStore.targetExe = targetExe;
 
   EnumWindows(enumProc, param.address);
   calloc.free(param);
@@ -104,10 +104,9 @@ int _enumWindowProc(int hwnd, int lParam) {
   final len = GetModuleFileNameEx(processHandle, NULL, buffer, MAX_PATH);
 
   if (len > 0) {
-    final exePath = buffer.toDartString().toLowerCase();
-    final normPath = p.normalize(exePath);
+    final exeName = p.basename(buffer.toDartString().toLowerCase());
 
-    if (normPath == _EnumWindowsStore.targetPathNorm) {
+    if (exeName == _EnumWindowsStore.targetExe) {
       _EnumWindowsStore.hwndList.add(hwnd);
     }
   }
@@ -124,7 +123,7 @@ int _enumWindowProc(int hwnd, int lParam) {
 /// 内部共有用ストア
 class _EnumWindowsStore {
   static List<int> hwndList = [];
-  static String targetPathNorm = '';
+  static String targetExe = '';
 }
 
 String getWindowTitle(int hwnd) {
@@ -184,4 +183,23 @@ int _enumWindowsProc(int hwnd, int lParam) {
     return FALSE; // 停止
   }
   return TRUE; // 続行
+}
+
+/// 指定ウィンドウをアクティブに
+void bringWindowToFront(int hwnd) {
+  // final fgThread = GetWindowThreadProcessId(GetForegroundWindow(), nullptr);
+  // final myThread = GetCurrentThreadId();
+
+  // // 入力スレッドを一時的に共有
+  // AttachThreadInput(myThread, fgThread, TRUE);
+
+  // ウィンドウを前面に表示
+  ShowWindow(hwnd, SW_SHOW);
+  SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0,
+      SWP_NOMOVE | SWP_NOSIZE);
+  SetForegroundWindow(hwnd);
+  SetFocus(hwnd);
+  SetActiveWindow(hwnd);
+
+  // AttachThreadInput(myThread, fgThread, FALSE);
 }
