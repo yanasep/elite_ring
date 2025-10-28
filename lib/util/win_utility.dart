@@ -187,11 +187,11 @@ int _enumWindowsProc(int hwnd, int lParam) {
 
 /// 指定ウィンドウをアクティブに
 void bringWindowToFront(int hwnd) {
-  // final fgThread = GetWindowThreadProcessId(GetForegroundWindow(), nullptr);
-  // final myThread = GetCurrentThreadId();
+  final fgThread = GetWindowThreadProcessId(GetForegroundWindow(), nullptr);
+  final myThread = GetCurrentThreadId();
 
-  // // 入力スレッドを一時的に共有
-  // AttachThreadInput(myThread, fgThread, TRUE);
+  // 入力スレッドを一時的に共有
+  AttachThreadInput(myThread, fgThread, TRUE);
 
   // ウィンドウを前面に表示
   ShowWindow(hwnd, SW_SHOW);
@@ -201,5 +201,5 @@ void bringWindowToFront(int hwnd) {
   SetFocus(hwnd);
   SetActiveWindow(hwnd);
 
-  // AttachThreadInput(myThread, fgThread, FALSE);
+  AttachThreadInput(myThread, fgThread, FALSE);
 }
