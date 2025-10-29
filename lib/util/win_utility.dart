@@ -1,6 +1,7 @@
 
 import 'dart:ffi';
 
+import 'package:elite_ring/util/win_animation_utility.dart';
 import 'package:ffi/ffi.dart';
 import 'package:flutter/material.dart';
 import 'package:win32/win32.dart';
@@ -202,4 +203,16 @@ void bringWindowToFront(int hwnd) {
   SetActiveWindow(hwnd);
 
   AttachThreadInput(myThread, fgThread, FALSE);
+}
+
+void restoreWithoutAnimation(int hwnd) {
+  overrideAnimationScope(false, () {
+    ShowWindow(hwnd, SW_RESTORE);
+  });
+}
+
+void maximizeWithoutAnimation(int hwnd) {
+  overrideAnimationScope(false, () {
+    ShowWindow(hwnd, SW_MAXIMIZE);
+  });
 }

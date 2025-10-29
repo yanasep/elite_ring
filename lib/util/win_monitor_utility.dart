@@ -1,6 +1,7 @@
 
 import 'dart:ffi';
 
+import 'package:elite_ring/util/win_utility.dart';
 import 'package:ffi/ffi.dart';
 import 'package:flutter/material.dart';
 import 'package:win32/win32.dart';
@@ -110,7 +111,7 @@ void moveWindowToMonitor(int hwnd, {required int targetMonitorIndex}) {
 
   // 最大化されている場合は通常状態に戻す
   if (isMaximized) {
-    ShowWindow(hwnd, SW_RESTORE);
+    restoreWithoutAnimation(hwnd);
   }
 
   // ウィンドウの現在位置を取得
@@ -146,7 +147,7 @@ void moveWindowToMonitor(int hwnd, {required int targetMonitorIndex}) {
 
   // 元々最大化されていたら戻す
   if (isMaximized) {
-    ShowWindow(hwnd, SW_MAXIMIZE);
+    maximizeWithoutAnimation(hwnd);
   }
 }
 
