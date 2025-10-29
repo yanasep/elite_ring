@@ -105,6 +105,14 @@ void moveWindowToMonitor(int hwnd, {required int targetMonitorIndex}) {
   final currentMonitorIndex = getMonitorIndex(hwnd);
   if (currentMonitorIndex == targetMonitorIndex) return;
 
+  // ウィンドウが最大化されているか確認
+  final isMaximized = IsZoomed(hwnd) != 0;
+
+  // 最大化されている場合は通常状態に戻す
+  if (isMaximized) {
+    ShowWindow(hwnd, SW_RESTORE);
+  }
+
   // ウィンドウの現在位置を取得
   final rect = calloc<RECT>();
   GetWindowRect(hwnd, rect);
@@ -135,6 +143,11 @@ void moveWindowToMonitor(int hwnd, {required int targetMonitorIndex}) {
   );
 
   calloc.free(rect);
+
+  // 元々最大化されていたら戻す
+  if (isMaximized) {
+    ShowWindow(hwnd, SW_MAXIMIZE);
+  }
 }
 
 void printRect(RectInt rect, String prefix) {
