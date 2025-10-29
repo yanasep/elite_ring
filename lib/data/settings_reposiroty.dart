@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:elite_ring/data/command_arg.dart';
 import 'package:elite_ring/data/settings.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
@@ -34,7 +33,7 @@ class ConfigReposiroty extends AsyncNotifier<RingConfig> {
         return ActionConfig(
           iconCodeOrPath: a['icon'],
           label: a['label'],
-          command: CommandArg(a['command'] as Map<String, dynamic>),
+          args: a['command'] as Map<String, dynamic>,
           );
       }).toList();
       

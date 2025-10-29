@@ -5,7 +5,7 @@ class CommandArg {
   final List<String Function(String)> _processors = [];
 
   CommandArg(this._argMap);
-  CommandArg.from(CommandArg other) : _argMap = Map.from(other._argMap);
+  // CommandArg.from(CommandArg other) : _argMap = Map.from(other._argMap);
 
   /// 変換関数を追加する
   void addProcessor(String Function(String) processor) {

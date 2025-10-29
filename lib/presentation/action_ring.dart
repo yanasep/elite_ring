@@ -238,7 +238,7 @@ class _ActionRingState extends ConsumerState<ActionRing>
       throw UnsupportedError('Unsupported platform');
     }
     
-    executor.execute(action.command);
+    executor.execute(action.args);
   }
   
   void _onPointerMove(PointerEvent e) {

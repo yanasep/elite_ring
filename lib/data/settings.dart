@@ -1,5 +1,4 @@
 
-import 'package:elite_ring/data/command_arg.dart';
 
 class RingConfig {
   final List<ActionConfig> actions;
@@ -20,11 +19,16 @@ class RingConfig {
 class ActionConfig {
   final String iconCodeOrPath;
   final String label;
-  final CommandArg command;
+  final Map<String, dynamic> args;
 
   ActionConfig({
     required this.iconCodeOrPath,
     required this.label,
-    required this.command
+    required this.args
   });
+}
+
+abstract final class CommandArgKeyword {
+  static final defaultBrowserExe = "{browserExe}";
+  static final homeDir = "{homeDir}";
 }

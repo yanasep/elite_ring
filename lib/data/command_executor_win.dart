@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:elite_ring/data/command_arg.dart';
 import 'package:elite_ring/data/command_executor.dart';
+import 'package:elite_ring/data/settings.dart';
 import 'package:elite_ring/util/win_monitor_utility.dart';
 import 'package:elite_ring/util/win_utility.dart';
 import 'package:flutter/foundation.dart';
@@ -9,12 +10,12 @@ import 'package:win32/win32.dart';
 
 class CommandExecutorWindows implements CommandExecutor {
   @override
-  void execute(CommandArg arg) async {
+  void execute(Map<String, dynamic> args) async {
     if (!Platform.isWindows) throw Exception();
 
-    // コピー
-    arg = CommandArg.from(arg);
-    arg.addProcessor((x) => x.replaceAll('{browserExe}', getDefaultBrowserExePath()));
+    final arg = CommandArg(args);
+    arg.addProcessor((x) => x.replaceAll(CommandArgKeyword.defaultBrowserExe, getDefaultBrowserExePath()));
+    arg.addProcessor((x) => x.replaceAll(CommandArgKeyword.homeDir, Platform.environment['USERPROFILE'] ?? ''));
 
     int hwnd = 0;
     final className = arg.get('class');
