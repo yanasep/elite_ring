@@ -63,7 +63,8 @@ class CommandExecutorWindows implements CommandExecutor {
     }
 
     if (hwnd == 0) {
-      throw Exception('タイムアウト: ウィンドウが見つかりませんでした。');
+      debugPrint('wait window timeout');
+      return 0;
     }
 
     debugPrint('Found window handle: 0x${hwnd.toRadixString(16)}');

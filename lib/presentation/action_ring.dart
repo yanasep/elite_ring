@@ -100,7 +100,8 @@ class _ActionRingState extends ConsumerState<ActionRing>
                         viewModel: ActionButtonViewModel(
                           index: i,
                           offset: _calcOffset(config.radius * opacity, i, config.actions.length),
-                          iconCodeOrPath: config.actions[i].iconCodeOrPath
+                          iconCodeOrPath: config.actions[i].iconCodeOrPath,
+                          isColorIcon: config.actions[i].isColorIcon
                         )
                       ),
                     Opacity(

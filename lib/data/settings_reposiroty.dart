@@ -34,7 +34,8 @@ class ConfigReposiroty extends AsyncNotifier<RingConfig> {
           iconCodeOrPath: a['icon'],
           label: a['label'],
           args: a['command'] as Map<String, dynamic>,
-          );
+          isColorIcon: a['isColorIcon'] as bool? ?? false
+        );
       }).toList();
       
       return RingConfig(

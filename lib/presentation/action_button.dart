@@ -8,11 +8,13 @@ class ActionButtonViewModel {
   final int index;
   final Offset offset;
   final String iconCodeOrPath;
+  final bool isColorIcon;
 
   const ActionButtonViewModel({
     required this.index,
     required this.offset,
-    required this.iconCodeOrPath
+    required this.iconCodeOrPath,
+    required this.isColorIcon,
   });
 }
 
@@ -64,14 +66,14 @@ class ActionButton extends ConsumerWidget {
                       spreadRadius: 2),
               ],
             ),
-            child: _createIconWidget(viewModel.iconCodeOrPath, iconSize),
+            child: _createIconWidget(viewModel.iconCodeOrPath, iconSize, viewModel.isColorIcon),
           ),
         ),
       ),
     );
   }
 
-  Widget _createIconWidget(String iconCodeOrPath, double? size) {
+  Widget _createIconWidget(String iconCodeOrPath, double? size, bool isColor) {
 
     final color = Colors.white;
     
@@ -87,11 +89,27 @@ class ActionButton extends ConsumerWidget {
     if (iconCodeOrPath.isNotEmpty) {
       final file = File(iconCodeOrPath);
       if (file.existsSync()) {
-        return ImageIcon(
-          FileImage(file),
-          color: color,
-          size: size,
-        );
+        if (isColor) {
+          return Padding(
+            padding: const EdgeInsets.all(10),
+            child: Image.file(
+              file,
+              fit: BoxFit.contain,
+              width: size,
+              height: size,
+            ),
+          );
+        }
+        else {
+          return Padding(
+            padding: const EdgeInsets.all(10),
+            child: ImageIcon(
+              FileImage(file),
+              color: color,
+              size: size,
+            ),
+          );
+        }
       }
     }
     

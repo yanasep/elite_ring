@@ -20,11 +20,13 @@ class ActionConfig {
   final String iconCodeOrPath;
   final String label;
   final Map<String, dynamic> args;
+  final bool isColorIcon;
 
   ActionConfig({
     required this.iconCodeOrPath,
     required this.label,
-    required this.args
+    required this.args,
+    required this.isColorIcon
   });
 }
 
