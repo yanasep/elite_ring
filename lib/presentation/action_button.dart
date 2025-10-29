@@ -38,7 +38,7 @@ class ActionButton extends ConsumerWidget {
     final iconSize = isHovered || isSelfExecuted ? 32.0 : 28.0;
     final color = isHovered || isSelfExecuted
         ? Colors.blueAccent.withAlpha(230)
-        : Colors.black.withAlpha(178);
+        : Colors.black.withAlpha(200);
     
     return Transform.translate(
       offset: viewModel.offset,
