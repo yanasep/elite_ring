@@ -44,21 +44,8 @@ class CommandExecutorWindows implements CommandExecutor {
 
     if (GetForegroundWindow() == hwnd) {
       final mouseMon = getMouseMonitorIndex();
-      final windowMon = getMonitorIndex(hwnd);
-      if (mouseMon != windowMon) {
-        bool moveRight;
-        int moveCount;
-        if (mouseMon > windowMon) {
-          moveRight = true;
-          moveCount = mouseMon - windowMon;
-        }
-        else {
-          moveRight = false;
-          moveCount = windowMon - mouseMon;
-        }
-        moveActiveWindowToNextMonitor(moveRight: moveRight, count: moveCount);
-      }
-      // moveWindowToMonitor(hwnd, targetMonitorIndex: mouseMon);
+      // moveActiveWindowToMonitor(targetMonitorIndex: mouseMon);
+      moveWindowToMonitor(hwnd, targetMonitorIndex: mouseMon);
     }
   }
 

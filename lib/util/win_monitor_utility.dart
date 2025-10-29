@@ -1,22 +1,33 @@
 
 import 'dart:ffi';
 
+import 'package:elite_ring/util/win_utility.dart';
 import 'package:ffi/ffi.dart';
 import 'package:flutter/material.dart';
 import 'package:win32/win32.dart';
 
+// int型で矩形を扱うためのクラス
+class RectInt {
+  final int left;
+  final int top;
+  final int right;
+  final int bottom;
+
+  RectInt(this.left, this.top, this.right, this.bottom);
+}
+
 // モニター情報クラス
 class MonitorInfo {
   final int hMonitor;
-  final RECT rect;
+  final RectInt rect;
   final bool primary;
   MonitorInfo(this.hMonitor, this.rect, this.primary);
 }
 
-final List<MonitorInfo> _monitors = <MonitorInfo>[];
+late List<MonitorInfo> _monitors;
 
 List<MonitorInfo> getAllMonitors() {
-   _monitors.clear();
+  _monitors = <MonitorInfo>[];
 
   // Pointer.fromFunction の型パラメータに MONITORENUMPROC を指定
   final callbackPtr = Pointer.fromFunction<MONITORENUMPROC>(_monitorEnumProc, 0);
@@ -28,8 +39,7 @@ List<MonitorInfo> getAllMonitors() {
     throw WindowsException(err);
   }
 
-  // 返す前にコピーを作る（外部から弄られないように）
-  return List<MonitorInfo>.from(_monitors);
+  return _monitors;
 }
 
 int _monitorEnumProc(
@@ -45,9 +55,11 @@ int _monitorEnumProc(
     final success = GetMonitorInfo(hMonitor, mi);
     if (success != 0) {
       // mi.ref.rcMonitor をコピーして保存
-      final rect = mi.ref.rcMonitor;
+      final rc = mi.ref.rcMonitor;
+      final rect = RectInt(rc.left, rc.top, rc.right, rc.bottom);
       final primary = (mi.ref.dwFlags & MONITORINFOF_PRIMARY) != 0;
       _monitors.add(MonitorInfo(hMonitor, rect, primary));
+      // printRect(rect, "mon${_monitors.length}");
     }
   } finally {
     calloc.free(mi);
@@ -85,14 +97,95 @@ int getMonitorIndex(int hwnd) {
     }
   }
 
-  return -1; // 見つからなかった場合
+  debugPrint("getMonitor: Monitor not found");
+  return -1;
+}
+
+/// ウィンドウを指定のモニターに移動
+void moveWindowToMonitor(int hwnd, {required int targetMonitorIndex}) {
+  final currentMonitorIndex = getMonitorIndex(hwnd);
+  if (currentMonitorIndex == targetMonitorIndex) return;
+
+  // ウィンドウが最大化されているか確認
+  final isMaximized = IsZoomed(hwnd) != 0;
+
+  // 最大化されている場合は通常状態に戻す
+  if (isMaximized) {
+    restoreWithoutAnimation(hwnd);
+  }
+
+  // ウィンドウの現在位置を取得
+  final rect = calloc<RECT>();
+  GetWindowRect(hwnd, rect);
+
+  final monitors = getAllMonitors();
+  final nextMonitor = monitors[targetMonitorIndex];
+  final currentMonitor = monitors[currentMonitorIndex];
+
+  // ウィンドウサイズを維持して、左上位置を変更
+  final width = rect.ref.right - rect.ref.left;
+  final height = rect.ref.bottom - rect.ref.top;
+  final topOffset = nextMonitor.rect.top - currentMonitor.rect.top;
+  final leftOffset = nextMonitor.rect.left - currentMonitor.rect.left;
+
+  // printRect(RectInt(rect.ref.left, rect.ref.top, rect.ref.right, rect.ref.bottom), "win\t\t");
+  // printRect(currentMonitor.rect, "current Mon\t");
+  // printRect(nextMonitor.rect, "target Mon\t");
+  // printRect(RectInt(rect.ref.left + leftOffset, rect.ref.top + topOffset, rect.ref.left + leftOffset + width, rect.ref.top + topOffset + height), "result\t");
+
+  SetWindowPos(
+    hwnd,
+    NULL,
+    rect.ref.left + leftOffset,
+    rect.ref.top + topOffset,
+    width,
+    height,
+    SWP_NOZORDER,
+  );
+
+  calloc.free(rect);
+
+  // 元々最大化されていたら戻す
+  if (isMaximized) {
+    maximizeWithoutAnimation(hwnd);
+  }
+}
+
+void printRect(RectInt rect, String prefix) {
+  debugPrint("$prefix { left: ${rect.left}, top: ${rect.top}, right: ${rect.right}, bottom: ${rect.bottom} }");
+}
+
+void moveActiveWindowToMonitor({required int targetMonitorIndex})
+{
+  int hwnd = GetActiveWindow();
+  final windowMon = getMonitorIndex(hwnd);
+
+  if (targetMonitorIndex == windowMon) return;
+  if (targetMonitorIndex < 0) {
+    debugPrint("Invalid target monitor index");
+    return;
+  }
+
+  bool moveRight;
+  int moveCount;
+  if (targetMonitorIndex > windowMon) {
+    moveRight = true;
+    moveCount = targetMonitorIndex - windowMon;
+  }
+  else {
+    moveRight = false;
+    moveCount = windowMon - targetMonitorIndex;
+  }
+
+  moveActiveWindowToNextMonitor(moveRight: moveRight, count: moveCount);
 }
 
 /// アクティブWindowを隣のモニターに移動させる (Win + Shift + Arrow を送信する)
+/// うまくいかない (権限的な問題？)
 void moveActiveWindowToNextMonitor({required bool moveRight, int count = 1}) {
 
   if (count == 0) return;
-
+  
   // 入力構造体を確保
   int inputLen = 4 + count * 2;
   final inputs = calloc<INPUT>(inputLen);
@@ -138,33 +231,6 @@ void moveActiveWindowToNextMonitor({required bool moveRight, int count = 1}) {
     debugPrint("SendInput failed: ${GetLastError()}");
   }
   else {
-    debugPrint("SendInput succeeded");
+    debugPrint("SendInput succeeded $count");
   }
 }
-
-// /// ウィンドウを指定のモニターに移動
-// void moveWindowToMonitor(int hwnd, {required int targetMonitorIndex}) {
-//   final monitors = getAllMonitors();
-
-//   // ウィンドウの現在位置を取得
-//   final rect = calloc<RECT>();
-//   GetWindowRect(hwnd, rect);
-
-//   final nextMonitor = monitors[targetMonitorIndex];
-
-//   // ウィンドウサイズを維持して、左上位置を変更
-//   final width = rect.ref.right - rect.ref.left;
-//   final height = rect.ref.bottom - rect.ref.top;
-
-//   SetWindowPos(
-//     hwnd,
-//     NULL,
-//     nextMonitor.rect.left + 50, // 少し余白を持たせて配置
-//     nextMonitor.rect.top + 50,
-//     width,
-//     height,
-//     SWP_NOZORDER | SWP_NOACTIVATE,
-//   );
-
-//   calloc.free(rect);
-// }

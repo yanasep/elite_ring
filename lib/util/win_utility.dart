@@ -1,6 +1,7 @@
 
 import 'dart:ffi';
 
+import 'package:elite_ring/util/win_animation_utility.dart';
 import 'package:ffi/ffi.dart';
 import 'package:flutter/material.dart';
 import 'package:win32/win32.dart';
@@ -187,19 +188,31 @@ int _enumWindowsProc(int hwnd, int lParam) {
 
 /// 指定ウィンドウをアクティブに
 void bringWindowToFront(int hwnd) {
-  // final fgThread = GetWindowThreadProcessId(GetForegroundWindow(), nullptr);
-  // final myThread = GetCurrentThreadId();
+  final fgThread = GetWindowThreadProcessId(GetForegroundWindow(), nullptr);
+  final myThread = GetCurrentThreadId();
 
-  // // 入力スレッドを一時的に共有
-  // AttachThreadInput(myThread, fgThread, TRUE);
+  // 入力スレッドを一時的に共有
+  AttachThreadInput(myThread, fgThread, TRUE);
 
   // ウィンドウを前面に表示
+  if (IsIconic(hwnd) != 0) ShowWindow(hwnd, SW_RESTORE);
   ShowWindow(hwnd, SW_SHOW);
-  SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0,
-      SWP_NOMOVE | SWP_NOSIZE);
+  SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
   SetForegroundWindow(hwnd);
   SetFocus(hwnd);
   SetActiveWindow(hwnd);
 
-  // AttachThreadInput(myThread, fgThread, FALSE);
+  AttachThreadInput(myThread, fgThread, FALSE);
+}
+
+void restoreWithoutAnimation(int hwnd) {
+  overrideAnimationScope(false, () {
+    ShowWindow(hwnd, SW_RESTORE);
+  });
+}
+
+void maximizeWithoutAnimation(int hwnd) {
+  overrideAnimationScope(false, () {
+    ShowWindow(hwnd, SW_MAXIMIZE);
+  });
 }
