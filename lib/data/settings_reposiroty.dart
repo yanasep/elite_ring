@@ -21,7 +21,7 @@ class ConfigReposiroty extends AsyncNotifier<RingConfig> {
   
   Future<RingConfig> _loadSettingsCore() async {
 
-    await Future.delayed(Duration(seconds: 1));
+    // await Future.delayed(Duration(seconds: 1));
 
     final dir = await getApplicationDocumentsDirectory();
     final file = File('${dir.path}/elite_ring/config.json');

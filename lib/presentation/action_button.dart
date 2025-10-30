@@ -91,7 +91,7 @@ class ActionButton extends ConsumerWidget {
       if (file.existsSync()) {
         if (isColor) {
           return Padding(
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.all(12),
             child: Image.file(
               file,
               fit: BoxFit.contain,
