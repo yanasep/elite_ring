@@ -6,16 +6,34 @@ import 'package:elite_ring/data/settings.dart';
 import 'package:elite_ring/util/win_monitor_utility.dart';
 import 'package:elite_ring/util/win_utility.dart';
 import 'package:flutter/foundation.dart';
-import 'package:win32/win32.dart';
 
 class CommandExecutorWindows implements CommandExecutor {
   @override
   void execute(Map<String, dynamic> args) async {
-    if (!Platform.isWindows) throw Exception();
+    try {
+      final arg = CommandArg(args);
+      arg.addProcessor((x) => x.replaceAll(CommandArgKeyword.defaultBrowserExe, getDefaultBrowserExePath()));
+      arg.addProcessor((x) => x.replaceAll(CommandArgKeyword.homeDir, Platform.environment['USERPROFILE'] ?? ''));
 
-    final arg = CommandArg(args);
-    arg.addProcessor((x) => x.replaceAll(CommandArgKeyword.defaultBrowserExe, getDefaultBrowserExePath()));
-    arg.addProcessor((x) => x.replaceAll(CommandArgKeyword.homeDir, Platform.environment['USERPROFILE'] ?? ''));
+      final type = arg.get('type');
+      switch (type) {
+        case 'app':
+          _executeApp(arg);
+          break;
+        default:
+          debugPrint('Unknown command type: $type');
+          break;
+      }
+    } catch (e) {
+      debugPrint('Command execution failed.');
+      debugPrint(e.toString());
+    }
+  }
+
+  void _executeApp(CommandArg arg) async {
+    if (!Platform.isWindows) throw Exception();
+    
+    final mouseMonitorIndex = getMouseMonitorIndex();
 
     int hwnd = 0;
     final className = arg.get('class');
@@ -26,7 +44,7 @@ class CommandExecutorWindows implements CommandExecutor {
     else if (exeName != null) {
       final hwnds = findWindowsByExePath(exeName);
       if (hwnds.isNotEmpty) {
-        hwnd = hwnds.first;
+        hwnd = await _selectWindow(hwnds);
       }
     }
 
@@ -42,11 +60,20 @@ class CommandExecutorWindows implements CommandExecutor {
       }
     }
 
-    if (GetForegroundWindow() == hwnd) {
-      final mouseMon = getMouseMonitorIndex();
-      // moveActiveWindowToMonitor(targetMonitorIndex: mouseMon);
-      moveWindowToMonitor(hwnd, targetMonitorIndex: mouseMon);
-    }
+    moveWindowToMonitor(hwnd, targetMonitorIndex: mouseMonitorIndex);
+  }
+
+  Future<int> _selectWindow(List<int> hwnds) {
+    // final destHwnd = await windowManager.getNativeWindowHandle();
+    // // hwndList は他のアプリウィンドウのハンドル一覧
+    // return ThumbnailGrid(
+    //   hwndList: hwndList,
+    //   destinationHwnd: destHwnd,
+    //   onSelect: (hwnd) {
+    //     print('Selected window: $hwnd');
+    //   },
+    // );
+    return Future.value(hwnds[0]);
   }
 
   /// 指定プロセスのwindowが取得できるまで待つ
@@ -70,24 +97,4 @@ class CommandExecutorWindows implements CommandExecutor {
     debugPrint('Found window handle: 0x${hwnd.toRadixString(16)}');
     return hwnd;
   }
-
-  // static void _runCommand(String command, List<String> args) async {
-  //   try {
-  //     if (command.startsWith('http://') || command.startsWith('https://')) {
-  //       // On Windows, 'start' command can open URLs.
-  //       await Process.start('cmd', ['/c', 'start', command], runInShell: true);
-  //     } else if (await Directory(command).exists()) {
-  //       // Open a folder
-  //       await Process.start('explorer', [command]);
-  //     } else {
-  //       // Execute a file or command
-  //       await Process.start(command, args, runInShell: false);
-  //     }
-  //   } catch (e) {
-  //     debugPrint('Command execution failed: $e');
-  //   }
-  // }
-  
-  
-
 }
