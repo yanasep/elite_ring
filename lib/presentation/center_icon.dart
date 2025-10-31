@@ -21,20 +21,20 @@ class CenterIcon extends ConsumerWidget {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
           curve: Curves.easeOut,
-          width: isHovered ? 62 : 56,
-          height: isHovered ? 62 : 56,
+          width: isHovered ? 45 : 40,
+          height: isHovered ? 45 : 40,
           decoration: BoxDecoration(
             color: isHovered
-                ? const Color.fromARGB(255, 11, 22, 40).withAlpha(230)
-                : Colors.black.withAlpha(200),
+                ? const Color.fromARGB(180, 124, 124, 124)
+                : Colors.black.withAlpha(100),
             shape: BoxShape.circle,
             boxShadow: [
               if (isHovered)
                 const BoxShadow(
-                    color: Colors.blueAccent, blurRadius: 5, spreadRadius: 1),
+                    color: Color.fromARGB(180, 124, 124, 124), blurRadius: 5, spreadRadius: 1),
             ],
           ),
-          child: _createIconWidget(28),
+          child: _createIconWidget(24),
         ),
       ),
     );
