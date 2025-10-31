@@ -46,6 +46,7 @@ dependencies:
   system_tray: ^2.0.3
   win32_registry: ^2.1.0
   path: ^1.9.1
+  win_toast: ^0.4.0
 
 dev_dependencies:
   flutter_test:
@@ -71,8 +72,7 @@ flutter:
   uses-material-design: true
   # To add assets to your application, add an assets section, like this:
   assets:
-    - assets/tray_icon.ico
-    - assets/tray_icon2.ico
+    - assets/app_icon.ico
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

@@ -4,6 +4,7 @@ import 'package:elite_ring/data/command_arg.dart';
 import 'package:elite_ring/data/command_executor.dart';
 import 'package:elite_ring/data/settings.dart';
 import 'package:elite_ring/util/win_monitor_utility.dart';
+import 'package:elite_ring/util/win_toast_utility.dart';
 import 'package:elite_ring/util/win_utility.dart';
 import 'package:flutter/foundation.dart';
 
@@ -22,6 +23,8 @@ class CommandExecutorWindows implements CommandExecutor {
           break;
         default:
           debugPrint('Unknown command type: $type');
+          final message = type == null ? 'Action type not specified' : 'Invalid action type: $type';
+          showToast('Action failed', message);
           break;
       }
     } catch (e) {

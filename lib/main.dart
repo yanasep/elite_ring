@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:system_tray/system_tray.dart';
 import 'package:screen_retriever/screen_retriever.dart';
 import 'package:win32/win32.dart';
+import 'package:win_toast/win_toast.dart';
 import 'package:window_manager/window_manager.dart';
 
 void main() async {
@@ -33,6 +34,14 @@ void main() async {
 
   // for hot reload
   globalHotKeyManager.unregisterAll();
+  
+  // initialize toast with you aumId, displayName and iconPath
+  WinToast.instance().initialize(
+    aumId: 'com.yanasep.EliteRing',
+    displayName: 'Elite Ring',
+    iconPath: 'assets/app_icon.ico',
+    clsid: '',
+  );
 
   runApp(ProviderScope(child: MyApp()));
 
@@ -110,7 +119,7 @@ class _MyAppState extends ConsumerState<MyApp> {
   Future<void> _initTray() async {
     final SystemTray systemTray = SystemTray();
 
-    final iconPath = Platform.isWindows ? 'assets/tray_icon.ico' : 'assets/tray_icon.png';
+    final iconPath = Platform.isWindows ? 'assets/app_icon.ico' : 'assets/app_icon.png';
 
     await systemTray.initSystemTray(
       title: "",
