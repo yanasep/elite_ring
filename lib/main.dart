@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:system_tray/system_tray.dart';
 import 'package:screen_retriever/screen_retriever.dart';
+import 'package:win32/win32.dart';
 import 'package:window_manager/window_manager.dart';
 
 void main() async {
@@ -55,7 +56,8 @@ class _MyAppState extends ConsumerState<MyApp> {
     super.initState();
     _initTray();
 
-    globalHotKeyManager.registerHotKey([0x73], (event) { // F4 key
+    final hotKey = [ VK_F4 ];
+    globalHotKeyManager.registerHotKey(hotKey, (event) {
       if (event == ComboEventType.down) {
         ref.read(isShowInputNotifierProvider.notifier).updateValue(true);
       } else if (event == ComboEventType.up) {

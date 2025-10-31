@@ -182,7 +182,7 @@ class _ActionRingState extends ConsumerState<ActionRing>
     if (_showingState != ShowingState.showAnim) return;
     await windowManager.focus();
     if (_showingState != ShowingState.showAnim) return;
-    _controller.duration = Duration(milliseconds: 150);
+    _controller.duration = Duration(milliseconds: 100);
     _controller.forward(from: 0);
     await Future.delayed(_controller.duration ?? Duration.zero);
     if (_showingState != ShowingState.showAnim) return;
