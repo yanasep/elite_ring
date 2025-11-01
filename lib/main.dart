@@ -6,6 +6,8 @@ import 'package:elite_ring/data/providers.dart';
 import 'package:elite_ring/data/settings_reposiroty.dart';
 import 'package:elite_ring/presentation/action_ring.dart';
 import 'package:elite_ring/util/global_hotkey_manager.dart';
+import 'package:elite_ring/util/thumbnail_grid.dart';
+import 'package:elite_ring/util/win_utility.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:system_tray/system_tray.dart';
@@ -47,6 +49,18 @@ void main() async {
 
   // await Future.delayed(Duration(milliseconds: 100));
   // await windowManager.hide();
+
+  // final hwnd = await windowManager.getId();
+  // runApp(MaterialApp(
+  //   home: ThumbnailGrid(
+  //       hwndList: findWindowsByExeName("code.exe"),
+  //       destinationHwnd: hwnd,
+  //       onSelect: (hwnd) {
+  //         print('Selected window: $hwnd');
+  //       },
+  //     ),
+  // )
+  // );
 }
 
 class MyApp extends ConsumerStatefulWidget {
