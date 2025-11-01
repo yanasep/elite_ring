@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'package:elite_ring/data/command_executor.dart';
@@ -41,6 +42,7 @@ class _ActionRingState extends ConsumerState<ActionRing>
   late AnimationController _controller;
   late AnimationController _executionController;
   ShowingState _showingState = ShowingState.notInitialized;
+  Timer? _cursorPollTimer;
   
   @override
   void initState() {
@@ -58,6 +60,7 @@ class _ActionRingState extends ConsumerState<ActionRing>
     
     // ウィジェット中央を基準に
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       setState(() {
         final box = context.findRenderObject() as RenderBox;
         _center = box.size.center(Offset.zero);
@@ -72,49 +75,43 @@ class _ActionRingState extends ConsumerState<ActionRing>
     ref.listen(isShowInputNotifierProvider, (_, isShow) {
       _onChangeShowHideInput(isShow);
     });
-    // _onChangeShowHideInput(ref.read(isShowInputNotifierProvider));
 
-    var result = MouseRegion(
-      // behavior: HitTestBehavior.translucent,
-      onHover: _onPointerMove,
-      onExit: _onPointerExit,
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, child) {
-          final executionOpacity = 1.0 - CurvedAnimation(
-            parent: _executionController, curve: Curves.easeOut
-          ).value;
-          final rotation = Tween<double>(begin: -pi / 4, end: 0).transform(opacity);
-          
-          return Opacity(
-            opacity: opacity,
-            child: Transform.rotate(
-              angle: rotation,
-              child: Center(
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: <Widget>[
-                    // アクションボタン
-                    for (int i = 0; i < config.actions.length; i++)
-                      ActionButton(
-                        viewModel: ActionButtonViewModel(
-                          index: i,
-                          offset: _calcOffset(config.radius * opacity, i, config.actions.length),
-                          iconCodeOrPath: config.actions[i].iconCodeOrPath,
-                          isColorIcon: config.actions[i].isColorIcon
-                        )
-                      ),
-                    Opacity(
-                      opacity: executionOpacity,
-                      child: CenterIcon()
+    var result = AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final executionOpacity = 1.0 - CurvedAnimation(
+          parent: _executionController, curve: Curves.easeOut
+        ).value;
+        final rotation = Tween<double>(begin: -pi / 4, end: 0).transform(opacity);
+        
+        return Opacity(
+          opacity: opacity,
+          child: Transform.rotate(
+            angle: rotation,
+            child: Center(
+              child: Stack(
+                alignment: Alignment.center,
+                children: <Widget>[
+                  // アクションボタン
+                  for (int i = 0; i < config.actions.length; i++)
+                    ActionButton(
+                      viewModel: ActionButtonViewModel(
+                        index: i,
+                        offset: _calcOffset(config.radius * opacity, i, config.actions.length),
+                        iconCodeOrPath: config.actions[i].iconCodeOrPath,
+                        isColorIcon: config.actions[i].isColorIcon
+                      )
                     ),
-                  ],
-                ),
+                  Opacity(
+                    opacity: executionOpacity,
+                    child: CenterIcon()
+                  ),
+                ],
               ),
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
     
     if (_showingState == ShowingState.showAnim) {
@@ -137,6 +134,7 @@ class _ActionRingState extends ConsumerState<ActionRing>
 
   @override
   void dispose() {
+    _cursorPollTimer?.cancel();
     _executionController.dispose();
     _controller.dispose();
     windowManager.removeListener(this);
@@ -188,6 +186,12 @@ class _ActionRingState extends ConsumerState<ActionRing>
     if (_showingState != ShowingState.showAnim) return;
 
     _showingState = ShowingState.shown;
+
+    // XButtonをホールド中はマウスイベントが受け取れないため、手動でPollする
+    _cursorPollTimer?.cancel();
+    _cursorPollTimer = Timer.periodic(const Duration(milliseconds: 16), (timer) {
+      _pollCursorPosition();
+    });
   }
 
   Future<bool> _executeSelected() async {
@@ -201,6 +205,8 @@ class _ActionRingState extends ConsumerState<ActionRing>
   }
 
   void _hide({bool executed = false}) async {
+    _cursorPollTimer?.cancel();
+    _cursorPollTimer = null;
     if (_showingState == ShowingState.hidden || _showingState == ShowingState.hideAnim) return;
     
     _showingState = ShowingState.hideAnim;
@@ -241,31 +247,43 @@ class _ActionRingState extends ConsumerState<ActionRing>
     
     executor.execute(action.args);
   }
-  
-  void _onPointerMove(PointerEvent e) {
-    if (_showingState != ShowingState.shown) return;
 
-    final config = widget.viewModel.config;
+  void _pollCursorPosition() async {
+    if (!mounted || _showingState != ShowingState.shown) return;
 
-    final delta = e.localPosition - _center;
+    try {
+      final results = await Future.wait([
+        screenRetriever.getCursorScreenPoint(),
+        windowManager.getPosition(),
+      ]);
 
-    int? index;
+      final cursorGlobal = results[0];
+      final windowPosition = results[1];
 
-    if (delta.distanceSquared < config.innerRadius * config.innerRadius) {
-      index = null;
+      final localPosition = cursorGlobal - windowPosition;
+
+      final config = widget.viewModel.config;
+      final delta = localPosition - _center;
+      int? index;
+
+      if (delta.distanceSquared < config.innerRadius * config.innerRadius) {
+        index = null;
+      }
+      else if (delta.distanceSquared > config.outerRadius * config.outerRadius) {
+        index = null;
+        _hide();
+      }
+      else {
+        index = _calcIndexFromPos(config.actions.length, _center, localPosition);
+      }
+
+      if (ref.read(hoveredButtonIndexProvider) != index) {
+        ref.read(hoveredButtonIndexProvider.notifier).updateIndex(index);
+      }
+    } catch (e) {
+      // エラー処理（例: ウィンドウが閉じられた後など）
+      _cursorPollTimer?.cancel();
     }
-    else if (delta.distanceSquared > config.outerRadius * config.outerRadius) {
-      index = null;
-    }
-    else {
-      index = _calcIndexFromPos(config.actions.length, _center, e.localPosition);
-    }
-
-    ref.read(hoveredButtonIndexProvider.notifier).updateIndex(index);
-  }
-
-  void _onPointerExit(PointerEvent e) {
-    _hide();
   }
   
   Offset _calcOffset(double radius, int index, int count) {

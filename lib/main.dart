@@ -65,7 +65,7 @@ class _MyAppState extends ConsumerState<MyApp> {
     super.initState();
     _initTray();
 
-    final hotKey = [ VK_F4 ];
+    final hotKey = [ VK_XBUTTON2 ];
     globalHotKeyManager.registerHotKey(hotKey, (event) {
       if (event == ComboEventType.down) {
         ref.read(isShowInputNotifierProvider.notifier).updateValue(true);
