@@ -99,7 +99,8 @@ class _ActionRingState extends ConsumerState<ActionRing>
                         index: i,
                         offset: _calcOffset(config.radius * opacity, i, config.actions.length),
                         iconCodeOrPath: config.actions[i].iconCodeOrPath,
-                        isColorIcon: config.actions[i].isColorIcon
+                        isColorIcon: config.actions[i].isColorIcon,
+                        size: config.iconSize,
                       )
                     ),
                   Opacity(

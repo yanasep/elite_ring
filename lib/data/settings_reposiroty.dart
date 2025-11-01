@@ -42,7 +42,8 @@ class ConfigReposiroty extends AsyncNotifier<RingConfig> {
         actions: actions, 
         radius: (data['radius'] as num?)?.toDouble(), 
         innerRadius: (data['innerRadius'] as num?)?.toDouble(),
-        outerRadius: (data['outerRadius'] as num?)?.toDouble()
+        outerRadius: (data['outerRadius'] as num?)?.toDouble(),
+        iconSize: (data['iconSize'] as num?)?.toDouble(),
         );
     }
 

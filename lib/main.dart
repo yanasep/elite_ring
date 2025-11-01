@@ -21,7 +21,7 @@ void main() async {
 
   await windowManager.ensureInitialized();
   WindowOptions windowOptions = const WindowOptions(
-    skipTaskbar: true,
+    skipTaskbar: true, 
     size: windowSize,
     backgroundColor: Colors.transparent,
     titleBarStyle: TitleBarStyle.hidden,
@@ -131,6 +131,7 @@ class _MyAppState extends ConsumerState<MyApp> {
     final Menu menu = Menu();
     await menu.buildFrom([
       MenuItemLabel(label: 'Refresh', onClicked: (menuItem) => _refresh()),
+      MenuSeparator(),
       MenuItemLabel(label: 'Exit', onClicked: (menuItem) => _exit()),
     ]);
 

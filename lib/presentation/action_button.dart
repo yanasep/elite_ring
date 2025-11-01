@@ -9,12 +9,14 @@ class ActionButtonViewModel {
   final Offset offset;
   final String iconCodeOrPath;
   final bool isColorIcon;
+  final double size;
 
   const ActionButtonViewModel({
     required this.index,
     required this.offset,
     required this.iconCodeOrPath,
     required this.isColorIcon,
+    required this.size,
   });
 }
 
@@ -34,8 +36,8 @@ class ActionButton extends ConsumerWidget {
     final isSelfExecuted = executedIndex == viewModel.index;
     final isOtherExecuted = executedIndex != null && !isSelfExecuted;
 
-    final size = isHovered || isSelfExecuted ? 70.0 : 56.0;
-    final iconSize = isHovered || isSelfExecuted ? 32.0 : 28.0;
+    final baseSize = viewModel.size;
+    final size = isHovered || isSelfExecuted ? baseSize * 1.25 : baseSize;
     final color = isHovered || isSelfExecuted
         ? Colors.blueAccent.withAlpha(230)
         : Colors.black.withAlpha(200);
@@ -66,23 +68,31 @@ class ActionButton extends ConsumerWidget {
                       spreadRadius: 2),
               ],
             ),
-            child: _createIconWidget(viewModel.iconCodeOrPath, iconSize, viewModel.isColorIcon),
+            child: _createIconWidget(viewModel.iconCodeOrPath, size, viewModel.isColorIcon),
           ),
         ),
       ),
     );
   }
 
-  Widget _createIconWidget(String iconCodeOrPath, double? size, bool isColor) {
+  Widget _createIconWidget(String iconCodeOrPath, double size, bool isColor) {
 
     final color = Colors.white;
     
     int? codePoint = int.tryParse(iconCodeOrPath);
     if (codePoint != null) {
-      return Icon(
-        IconData(codePoint, fontFamily: 'MaterialIcons'),
-        color: color,
-        size: size,
+      const double padding = 24;
+      return TweenAnimationBuilder<double>(
+        tween: Tween<double>(begin: padding, end: size - padding),
+        duration: const Duration(milliseconds: 150),
+        curve: Curves.easeOut,
+        builder: (context, animatedSize, _) {
+          return Icon(
+            IconData(codePoint, fontFamily: 'MaterialIcons'),
+            color: color,
+            size: animatedSize,
+          );
+        },
       );
     }
 
@@ -95,8 +105,6 @@ class ActionButton extends ConsumerWidget {
             child: Image.file(
               file,
               fit: BoxFit.contain,
-              width: size,
-              height: size,
             ),
           );
         }
@@ -106,7 +114,6 @@ class ActionButton extends ConsumerWidget {
             child: ImageIcon(
               FileImage(file),
               color: color,
-              size: size,
             ),
           );
         }

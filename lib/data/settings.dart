@@ -5,15 +5,18 @@ class RingConfig {
   final double radius;
   final double innerRadius;
   final double outerRadius;
+  final double iconSize;
 
   RingConfig({
     required this.actions,
     double? radius,
     double? innerRadius,
     double? outerRadius,
+    double? iconSize,
     }) : radius = radius ?? 100,
       innerRadius = innerRadius ?? 10,
-      outerRadius = outerRadius ?? 10;
+      outerRadius = outerRadius ?? 10,
+      iconSize = iconSize ?? 56;
 }
 
 class ActionConfig {
