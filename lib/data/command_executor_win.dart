@@ -45,7 +45,7 @@ class CommandExecutorWindows implements CommandExecutor {
       hwnd = findWindowByClass(className);
     }
     else if (exeName != null) {
-      final hwnds = findWindowsByExePath(exeName);
+      final hwnds = findWindowsByExeName(exeName);
       if (hwnds.isNotEmpty) {
         hwnd = await _selectWindow(hwnds);
       }

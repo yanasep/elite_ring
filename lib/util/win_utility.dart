@@ -62,9 +62,9 @@ String getExePathFromHwnd(int hwnd) {
 }
 
 /// 指定exe名の全てのウィンドウのhwndを取得
-List<int> findWindowsByExePath(String targetExePath) {
+List<int> findWindowsByExeName(String targetExeName) {
   final hwndList = <int>[];
-  final targetExe = p.basename(targetExePath.toLowerCase());
+  final targetExe = p.basename(targetExeName.toLowerCase());
 
   final enumProc = Pointer.fromFunction<WNDENUMPROC>(_enumWindowProc, 0);
   final param = calloc<Uint64>();
