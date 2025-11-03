@@ -47,7 +47,7 @@ class _ThumbnailGridState extends State<ThumbnailGrid> {
                 final hwnd = hwnds[i];
                 final sourceRect = getWinRect(hwnd);
                 final scale = itemHeight / sourceRect.height;
-                return _ThumbnailCard(
+                return ThumbnailCard(
                   hwnd: hwnd,
                   destinationHwnd: widget.destinationHwnd,
                   onSelect: widget.onSelect,
@@ -63,14 +63,15 @@ class _ThumbnailGridState extends State<ThumbnailGrid> {
 }
 
 /// 個々のサムネイルカード
-class _ThumbnailCard extends StatefulWidget {
+class ThumbnailCard extends StatefulWidget {
   final int hwnd;
   final int destinationHwnd;
   final void Function(int hwnd) onSelect;
   final double width;
   final double height;
 
-  const _ThumbnailCard({
+  const ThumbnailCard({
+    super.key,
     required this.hwnd,
     required this.destinationHwnd,
     required this.onSelect,
@@ -79,12 +80,12 @@ class _ThumbnailCard extends StatefulWidget {
   });
 
   @override
-  State<_ThumbnailCard> createState() => _ThumbnailCardState();
+  State<ThumbnailCard> createState() => _ThumbnailCardState();
 }
 
-class _ThumbnailCardState extends State<_ThumbnailCard> {
+class _ThumbnailCardState extends State<ThumbnailCard> {
   late final _NativeThumbnailHost _nativeHost;
-  late final Pointer<RECT> _rec;
+  late final Pointer<RECT> _rectPtr;
   final key = GlobalKey();
 
   @override
@@ -96,15 +97,15 @@ class _ThumbnailCardState extends State<_ThumbnailCard> {
     );
     _nativeHost.register();
 
-    _rec = calloc<RECT>();
+    _rectPtr = calloc<RECT>();
 
-    WidgetsBinding.instance.addPostFrameCallback((_) => _getWidgetInfo());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onPostFrame());
   }
 
   @override
   void dispose() {
     _nativeHost.unregister();
-    calloc.free(_rec);
+    calloc.free(_rectPtr);
     super.dispose();
   }
 
@@ -117,17 +118,8 @@ class _ThumbnailCardState extends State<_ThumbnailCard> {
         onExit: (_) => _nativeHost.setOpacity(180),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            // final rect = _rec.ref
-            //   ..left = constraints.biggest.width * 0.1 ~/ 1
-            //   ..top = constraints.biggest.height * 0.1 ~/ 1
-            //   ..right = constraints.biggest.width.toInt() - 2
-            //   ..bottom = constraints.biggest.height.toInt() - 2;
-
-            // WidgetsBinding.instance.addPostFrameCallback((_) {
-            //   _nativeHost.updateDestination(rect);
-            // });
-
             return Container(
+              key: key,
               width: widget.width,
               height: widget.height,
               decoration: BoxDecoration(
@@ -148,7 +140,7 @@ class _ThumbnailCardState extends State<_ThumbnailCard> {
     );
   }
   
-  void _getWidgetInfo() {
+  void _onPostFrame() {
     final context = key.currentContext;
     if (context == null) return;
 
@@ -163,6 +155,11 @@ class _ThumbnailCardState extends State<_ThumbnailCard> {
       'w=${size.width.toStringAsFixed(1)}, '
       'h=${size.height.toStringAsFixed(1)}',
     );
+    _rectPtr.ref.left = position.dx.toInt();
+    _rectPtr.ref.top = position.dy.toInt();
+    _rectPtr.ref.right = _rectPtr.ref.left + size.width.toInt();
+    _rectPtr.ref.bottom = _rectPtr.ref.top + size.height.toInt();
+    _nativeHost.updateDestination(_rectPtr.ref);
   }
 }
 
