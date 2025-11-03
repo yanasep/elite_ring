@@ -23,9 +23,17 @@ class ThumbnailGrid extends StatefulWidget {
 }
 
 class _ThumbnailGridState extends State<ThumbnailGrid> {
+  late List<int> _hwndList;
+
+  @override
+  void initState() {
+    super.initState();
+    _hwndList = List.from(widget.hwndList);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final hwnds = widget.hwndList;
+    final hwnds = _hwndList;
     final itemHeight = 300;
 
     if (hwnds.isEmpty) {
@@ -36,28 +44,30 @@ class _ThumbnailGridState extends State<ThumbnailGrid> {
     }
 
     return SingleChildScrollView(
-        padding: const EdgeInsets.all(8),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: List.generate(hwnds.length, (i) {
-                final hwnd = hwnds[i];
-                final sourceRect = getWinRect(hwnd);
-                final scale = itemHeight / sourceRect.height;
-                return ThumbnailCard(
-                  hwnd: hwnd,
-                  destinationHwnd: widget.destinationHwnd,
-                  onSelect: widget.onSelect,
-                  width: sourceRect.width * scale,
-                  height: itemHeight.toDouble(),
-                );
-              }),
-            );
-          },
-        ),
+      padding: const EdgeInsets.all(8),
+      child: Wrap(
+        spacing: 32,
+        runSpacing: 32,
+        alignment: WrapAlignment.center,
+        children: List.generate(hwnds.length, (i) {
+          final hwnd = hwnds[i];
+          final sourceRect = getWinRect(hwnd);
+          final scale = itemHeight / sourceRect.height;
+          return ThumbnailCard(
+            hwnd: hwnd,
+            destinationHwnd: widget.destinationHwnd,
+            onSelect: widget.onSelect,
+            onClose: (closedHwnd) {
+              closeWindow(closedHwnd);
+              setState(() {
+                _hwndList.remove(closedHwnd);
+              });
+            },
+            width: sourceRect.width * scale,
+            height: itemHeight.toDouble(),
+          );
+        }),
+      ),
     );
   }
 }
@@ -67,6 +77,7 @@ class ThumbnailCard extends StatefulWidget {
   final int hwnd;
   final int destinationHwnd;
   final void Function(int hwnd) onSelect;
+  final void Function(int hwnd) onClose;
   final double width;
   final double height;
 
@@ -75,8 +86,9 @@ class ThumbnailCard extends StatefulWidget {
     required this.hwnd,
     required this.destinationHwnd,
     required this.onSelect,
+    required this.onClose,
     required this.width,
-    required this.height
+    required this.height,
   });
 
   @override
@@ -85,9 +97,10 @@ class ThumbnailCard extends StatefulWidget {
 
 class _ThumbnailCardState extends State<ThumbnailCard> {
   late final _NativeThumbnailHost _nativeHost;
-  late final Pointer<RECT> _rectPtr;
+  late final Pointer<RECT> _rec;
   final key = GlobalKey();
   bool _isCallbackScheduled = false;
+  bool _isHovered = false;
 
   @override
   void initState() {
@@ -98,50 +111,98 @@ class _ThumbnailCardState extends State<ThumbnailCard> {
     );
     _nativeHost.register();
 
-    _rectPtr = calloc<RECT>();
+    _rec = calloc<RECT>();
   }
 
   @override
   void dispose() {
     _nativeHost.unregister();
-    calloc.free(_rectPtr);
+    calloc.free(_rec);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final title = getWindowTitle(widget.hwnd);
+
     return GestureDetector(
       onTap: () => widget.onSelect(widget.hwnd),
       child: MouseRegion(
-        onEnter: (_) => _nativeHost.setOpacity(255),
-        onExit: (_) => _nativeHost.setOpacity(180),
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            if (!_isCallbackScheduled) {
-              _isCallbackScheduled = true;
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                _updateThumbnailPosition();
-                _isCallbackScheduled = false;
-              });
-            }
-
-            return Container(
-              key: key,
-              width: widget.width,
-              height: widget.height,
-              decoration: BoxDecoration(
-                color: Colors.black.withAlpha(40),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.white24),
+        onEnter: (_) => setState(() => _isHovered = true),
+        onExit: (_) => setState(() => _isHovered = false),
+        child: SizedBox(
+          width: widget.width,
+          child: Column(
+            children: [
+              Container(
+                height: 38,
+                padding: const EdgeInsets.only(left: 16),
+                decoration: BoxDecoration(
+                  color: const Color.fromARGB(60, 32, 32, 32).withAlpha(_isHovered ? 255 : 130),
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(10),
+                    topRight: Radius.circular(10),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: const TextStyle(inherit: false, color: Colors.white, fontSize: 14, fontWeight: FontWeight.normal),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close, size: 18, color: Colors.white70),
+                      onPressed: () => widget.onClose(widget.hwnd),
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.transparent,
+                        hoverColor: Colors.redAccent,
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: BorderRadius.only(topRight: Radius.circular(10)),
+                        ),
+                        padding: EdgeInsets.zero,
+                      ),
+                      splashRadius: 16,
+                      // constraints: const BoxConstraints(),
+                    ),
+                  ],
+                ),
               ),
-            );
-          },
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  if (!_isCallbackScheduled) {
+                    _isCallbackScheduled = true;
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      _updateThumbnail();
+                      _isCallbackScheduled = false;
+                    });
+                  }
+          
+                  return Container(
+                    key: key,
+                    height: widget.height,
+                    decoration: BoxDecoration(
+                      color: Colors.black.withAlpha(40),
+                      borderRadius: const BorderRadius.only(
+                        bottomLeft: Radius.circular(10),
+                        bottomRight: Radius.circular(10),
+                      ),
+                      border: Border.all(color: Colors.white24),
+                    )
+                  );
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  void _updateThumbnailPosition() {
+  void _updateThumbnail() {
     if (!mounted || key.currentContext == null) return;
 
     final context = key.currentContext!;
@@ -152,7 +213,7 @@ class _ThumbnailCardState extends State<ThumbnailCard> {
     final size = renderBox.size;
     final devicePixelRatio = MediaQuery.of(context).devicePixelRatio;
 
-    final rect = _rectPtr.ref
+    final rect = _rec.ref
       ..left = (position.dx * devicePixelRatio).toInt()
       ..top = (position.dy * devicePixelRatio).toInt()
       ..right = ((position.dx + size.width) * devicePixelRatio).toInt()

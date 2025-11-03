@@ -225,3 +225,7 @@ RectInt getWinRect(int hwnd) {
   calloc.free(rectPtr);
   return result;
 }
+
+void closeWindow(int hwnd) {
+  PostMessage(hwnd, WM_CLOSE, 0, 0);
+}
