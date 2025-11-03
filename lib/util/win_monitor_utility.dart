@@ -1,20 +1,11 @@
 
 import 'dart:ffi';
 
+import 'package:elite_ring/util/rect_int.dart';
 import 'package:elite_ring/util/win_utility.dart';
 import 'package:ffi/ffi.dart';
 import 'package:flutter/material.dart';
 import 'package:win32/win32.dart';
-
-// int型で矩形を扱うためのクラス
-class RectInt {
-  final int left;
-  final int top;
-  final int right;
-  final int bottom;
-
-  RectInt(this.left, this.top, this.right, this.bottom);
-}
 
 // モニター情報クラス
 class MonitorInfo {
@@ -99,6 +90,20 @@ int getMonitorIndex(int hwnd) {
 
   debugPrint("getMonitor: Monitor not found");
   return -1;
+}
+
+RectInt getMonitorRect(int hwnd) {
+  final hMonitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+  final monitors = getAllMonitors();
+
+  for (int i = 0; i < monitors.length; i++) {
+    if (monitors[i].hMonitor == hMonitor) {
+      return monitors[i].rect;
+    }
+  }
+
+  debugPrint("getMonitor: Monitor not found");
+  return RectInt(0,0,0,0);
 }
 
 /// ウィンドウを指定のモニターに移動

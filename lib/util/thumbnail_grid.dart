@@ -1,5 +1,6 @@
 import 'dart:ffi';
 import 'package:elite_ring/util/win_thumbnail_utility.dart';
+import 'package:elite_ring/util/win_utility.dart';
 import 'package:flutter/material.dart';
 import 'package:ffi/ffi.dart';
 import 'package:win32/win32.dart';
@@ -25,6 +26,7 @@ class _ThumbnailGridState extends State<ThumbnailGrid> {
   @override
   Widget build(BuildContext context) {
     final hwnds = widget.hwndList;
+    final itemHeight = 300;
 
     if (hwnds.isEmpty) {
       return const Center(
@@ -33,23 +35,29 @@ class _ThumbnailGridState extends State<ThumbnailGrid> {
       );
     }
 
-    return GridView.builder(
-      padding: const EdgeInsets.all(24),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        crossAxisSpacing: 24,
-        mainAxisSpacing: 24,
-        childAspectRatio: 16 / 9,
-      ),
-      itemCount: hwnds.length,
-      itemBuilder: (context, i) {
-        final hwnd = hwnds[i];
-        return _ThumbnailCard(
-          hwnd: hwnd,
-          destinationHwnd: widget.destinationHwnd,
-          onSelect: widget.onSelect,
-        );
-      },
+    return SingleChildScrollView(
+        padding: const EdgeInsets.all(8),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
+              children: List.generate(hwnds.length, (i) {
+                final hwnd = hwnds[i];
+                final sourceRect = getWinRect(hwnd);
+                final scale = itemHeight / sourceRect.height;
+                return _ThumbnailCard(
+                  hwnd: hwnd,
+                  destinationHwnd: widget.destinationHwnd,
+                  onSelect: widget.onSelect,
+                  width: sourceRect.width * scale,
+                  height: itemHeight.toDouble(),
+                );
+              }),
+            );
+          },
+        ),
     );
   }
 }
@@ -59,11 +67,15 @@ class _ThumbnailCard extends StatefulWidget {
   final int hwnd;
   final int destinationHwnd;
   final void Function(int hwnd) onSelect;
+  final double width;
+  final double height;
 
   const _ThumbnailCard({
     required this.hwnd,
     required this.destinationHwnd,
     required this.onSelect,
+    required this.width,
+    required this.height
   });
 
   @override
@@ -73,6 +85,7 @@ class _ThumbnailCard extends StatefulWidget {
 class _ThumbnailCardState extends State<_ThumbnailCard> {
   late final _NativeThumbnailHost _nativeHost;
   late final Pointer<RECT> _rec;
+  final key = GlobalKey();
 
   @override
   void initState() {
@@ -84,6 +97,8 @@ class _ThumbnailCardState extends State<_ThumbnailCard> {
     _nativeHost.register();
 
     _rec = calloc<RECT>();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => _getWidgetInfo());
   }
 
   @override
@@ -102,17 +117,19 @@ class _ThumbnailCardState extends State<_ThumbnailCard> {
         onExit: (_) => _nativeHost.setOpacity(180),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final rect = _rec.ref
-              ..left = constraints.biggest.width * 0.1 ~/ 1
-              ..top = constraints.biggest.height * 0.1 ~/ 1
-              ..right = constraints.biggest.width.toInt() - 2
-              ..bottom = constraints.biggest.height.toInt() - 2;
+            // final rect = _rec.ref
+            //   ..left = constraints.biggest.width * 0.1 ~/ 1
+            //   ..top = constraints.biggest.height * 0.1 ~/ 1
+            //   ..right = constraints.biggest.width.toInt() - 2
+            //   ..bottom = constraints.biggest.height.toInt() - 2;
 
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              _nativeHost.updateDestination(rect);
-            });
+            // WidgetsBinding.instance.addPostFrameCallback((_) {
+            //   _nativeHost.updateDestination(rect);
+            // });
 
             return Container(
+              width: widget.width,
+              height: widget.height,
               decoration: BoxDecoration(
                 color: Colors.black.withAlpha(40),
                 borderRadius: BorderRadius.circular(10),
@@ -128,6 +145,23 @@ class _ThumbnailCardState extends State<_ThumbnailCard> {
           },
         ),
       ),
+    );
+  }
+  
+  void _getWidgetInfo() {
+    final context = key.currentContext;
+    if (context == null) return;
+
+    final renderBox = context.findRenderObject() as RenderBox;
+    final position = renderBox.localToGlobal(Offset.zero);
+    final size = renderBox.size;
+
+    debugPrint(
+      // 'Item ${widget.index} → '
+      'x=${position.dx.toStringAsFixed(1)}, '
+      'y=${position.dy.toStringAsFixed(1)}, '
+      'w=${size.width.toStringAsFixed(1)}, '
+      'h=${size.height.toStringAsFixed(1)}',
     );
   }
 }

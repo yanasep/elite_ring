@@ -1,6 +1,7 @@
 
 import 'dart:ffi';
 
+import 'package:elite_ring/util/rect_int.dart';
 import 'package:elite_ring/util/win_animation_utility.dart';
 import 'package:ffi/ffi.dart';
 import 'package:flutter/material.dart';
@@ -215,4 +216,12 @@ void maximizeWithoutAnimation(int hwnd) {
   overrideAnimationScope(false, () {
     ShowWindow(hwnd, SW_MAXIMIZE);
   });
+}
+
+RectInt getWinRect(int hwnd) {
+  final rectPtr = calloc<RECT>(); 
+  GetWindowRect(hwnd, rectPtr);
+  final result = RectInt(rectPtr.ref.left, rectPtr.ref.top, rectPtr.ref.right, rectPtr.ref.bottom);
+  calloc.free(rectPtr);
+  return result;
 }
