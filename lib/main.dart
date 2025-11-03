@@ -50,7 +50,10 @@ void main() async {
   // await Future.delayed(Duration(milliseconds: 100));
   // await windowManager.hide();
 
+
   // final hwnd = await windowManager.getId();
+  // final rect = getMonitorRect(hwnd);
+  // windowManager.setSize(Size(rect.width.toDouble(), rect.height.to));
   // runApp(MaterialApp(
   //   home: ThumbnailGrid(
   //       hwndList: findWindowsByExeName("code.exe"),
@@ -106,6 +109,8 @@ class _MyAppState extends ConsumerState<MyApp> {
                 if (snapshot.hasData) {
                   final mousePos = snapshot.data![0] as Offset;
                   final windowSize = snapshot.data![1] as Size;
+                  // final monRect = getMonitorRect(getMouseMonitorIndex());
+                  // windowManager.setSize(Size(monRect.width.toDouble(), monRect.height.toDouble()));
                   windowManager.setPosition(Offset(
                       mousePos.dx - windowSize.width / 2,
                       mousePos.dy - windowSize.height / 2));
