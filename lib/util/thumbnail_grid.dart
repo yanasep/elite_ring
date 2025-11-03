@@ -87,6 +87,7 @@ class _ThumbnailCardState extends State<ThumbnailCard> {
   late final _NativeThumbnailHost _nativeHost;
   late final Pointer<RECT> _rectPtr;
   final key = GlobalKey();
+  bool _isCallbackScheduled = false;
 
   @override
   void initState() {
@@ -98,8 +99,6 @@ class _ThumbnailCardState extends State<ThumbnailCard> {
     _nativeHost.register();
 
     _rectPtr = calloc<RECT>();
-
-    WidgetsBinding.instance.addPostFrameCallback((_) => _onPostFrame());
   }
 
   @override
@@ -118,6 +117,14 @@ class _ThumbnailCardState extends State<ThumbnailCard> {
         onExit: (_) => _nativeHost.setOpacity(180),
         child: LayoutBuilder(
           builder: (context, constraints) {
+            if (!_isCallbackScheduled) {
+              _isCallbackScheduled = true;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                _updateThumbnailPosition();
+                _isCallbackScheduled = false;
+              });
+            }
+
             return Container(
               key: key,
               width: widget.width,
@@ -127,39 +134,31 @@ class _ThumbnailCardState extends State<ThumbnailCard> {
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: Colors.white24),
               ),
-              child: const Center(
-                child: Text(
-                  "Live Preview",
-                  style: TextStyle(color: Colors.white70, fontSize: 12),
-                ),
-              ),
             );
           },
         ),
       ),
     );
   }
-  
-  void _onPostFrame() {
-    final context = key.currentContext;
-    if (context == null) return;
 
+  void _updateThumbnailPosition() {
+    if (!mounted || key.currentContext == null) return;
+
+    final context = key.currentContext!;
     final renderBox = context.findRenderObject() as RenderBox;
+    if (!renderBox.hasSize || !renderBox.attached) return;
+
     final position = renderBox.localToGlobal(Offset.zero);
     final size = renderBox.size;
+    final devicePixelRatio = MediaQuery.of(context).devicePixelRatio;
 
-    debugPrint(
-      // 'Item ${widget.index} → '
-      'x=${position.dx.toStringAsFixed(1)}, '
-      'y=${position.dy.toStringAsFixed(1)}, '
-      'w=${size.width.toStringAsFixed(1)}, '
-      'h=${size.height.toStringAsFixed(1)}',
-    );
-    _rectPtr.ref.left = position.dx.toInt();
-    _rectPtr.ref.top = position.dy.toInt();
-    _rectPtr.ref.right = _rectPtr.ref.left + size.width.toInt();
-    _rectPtr.ref.bottom = _rectPtr.ref.top + size.height.toInt();
-    _nativeHost.updateDestination(_rectPtr.ref);
+    final rect = _rectPtr.ref
+      ..left = (position.dx * devicePixelRatio).toInt()
+      ..top = (position.dy * devicePixelRatio).toInt()
+      ..right = ((position.dx + size.width) * devicePixelRatio).toInt()
+      ..bottom = ((position.dy + size.height) * devicePixelRatio).toInt();
+
+    _nativeHost.updateDestination(rect);
   }
 }
 
