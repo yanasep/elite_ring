@@ -9,12 +9,14 @@ import 'package:win32/win32.dart';
 class ThumbnailGrid extends StatefulWidget {
   final List<int> hwndList;
   final void Function(int hwnd) onSelect;
+  final void Function()? onBackgroundTap;
   final int destinationHwnd; // Flutterウィンドウ自身のHWND
 
   const ThumbnailGrid({
     super.key,
     required this.hwndList,
     required this.onSelect,
+    this.onBackgroundTap,
     required this.destinationHwnd,
   });
 
@@ -43,30 +45,33 @@ class _ThumbnailGridState extends State<ThumbnailGrid> {
       );
     }
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(8),
-      child: Wrap(
-        spacing: 32,
-        runSpacing: 32,
-        alignment: WrapAlignment.center,
-        children: List.generate(hwnds.length, (i) {
-          final hwnd = hwnds[i];
-          final sourceRect = getWinRect(hwnd);
-          final scale = itemHeight / sourceRect.height;
-          return ThumbnailCard(
-            hwnd: hwnd,
-            destinationHwnd: widget.destinationHwnd,
-            onSelect: widget.onSelect,
-            onClose: (closedHwnd) {
-              closeWindow(closedHwnd);
-              setState(() {
-                _hwndList.remove(closedHwnd);
-              });
-            },
-            width: sourceRect.width * scale,
-            height: itemHeight.toDouble(),
-          );
-        }),
+    return GestureDetector(
+      onTap: widget.onBackgroundTap,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(8),
+        child: Wrap(
+          spacing: 32,
+          runSpacing: 32,
+          alignment: WrapAlignment.center,
+          children: List.generate(hwnds.length, (i) {
+            final hwnd = hwnds[i];
+            final sourceRect = getWinRect(hwnd);
+            final scale = itemHeight / sourceRect.height;
+            return ThumbnailCard(
+              hwnd: hwnd,
+              destinationHwnd: widget.destinationHwnd,
+              onSelect: widget.onSelect,
+              onClose: (closedHwnd) {
+                closeWindow(closedHwnd);
+                setState(() {
+                  _hwndList.remove(closedHwnd);
+                });
+              },
+              width: sourceRect.width * scale,
+              height: itemHeight.toDouble(),
+            );
+          }),
+        ),
       ),
     );
   }

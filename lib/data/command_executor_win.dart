@@ -38,17 +38,22 @@ class CommandExecutorWindows implements CommandExecutor {
     
     final mouseMonitorIndex = getMouseMonitorIndex();
 
-    int hwnd = 0;
+    List<int> hwnds = [];
     final className = arg.get('class');
     final exeName = arg.get('exe');
     if (className != null) {
-      hwnd = findWindowByClass(className);
+      hwnds = findWindowsByClass(className);
     }
     else if (exeName != null) {
-      final hwnds = findWindowsByExeName(exeName);
-      if (hwnds.isNotEmpty) {
-        hwnd = await _selectWindow(hwnds);
-      }
+      hwnds = findWindowsByExeName(exeName);
+    }
+
+    int hwnd = 0;
+    if (hwnds.length == 1) {
+      hwnd = hwnds[0];
+    }
+    else if (hwnds.isNotEmpty) {
+      hwnd = await _selectWindow(hwnds);
     }
 
     if (hwnd != 0) {
@@ -67,6 +72,8 @@ class CommandExecutorWindows implements CommandExecutor {
   }
 
   Future<int> _selectWindow(List<int> hwnds) {
+
+    // await showThumbGrid(hwnds);
     // final destHwnd = await windowManager.getNativeWindowHandle();
     // // hwndList は他のアプリウィンドウのハンドル一覧
     // return ThumbnailGrid(

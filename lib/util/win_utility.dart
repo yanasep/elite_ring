@@ -16,6 +16,68 @@ int findWindowByClass(String className) {
   return hwnd;
 }
 
+List<int> findWindowsByClass(String className) {
+  return findWindows((hwnd) => isClassName(hwnd, className));
+}
+
+/// 指定exe名の全てのウィンドウのhwndを取得
+List<int> findWindowsByExeName(String targetExeName) {
+  return findWindows((hwnd) => isExeName(hwnd, targetExeName));
+}
+
+List<int> findWindows(bool Function(int) filter) {
+  final hwndList = <int>[];
+
+  final enumProc = Pointer.fromFunction<WNDENUMPROC>(_enumWindowProc, 0);
+  final param = calloc<Uint64>();
+
+  _EnumWindowsStore.hwndList = hwndList;
+  _EnumWindowsStore.filter = filter;
+
+  EnumWindows(enumProc, param.address);
+  calloc.free(param);
+
+  return hwndList;
+}
+
+int _enumWindowProc(int hwnd, int lParam) {
+  // if (IsWindowVisible(hwnd) == 0 || IsIconic(hwnd) == 0) {
+  //   return TRUE;
+  // }
+  if (IsWindowVisible(hwnd) == 0) {
+    return TRUE;
+  }
+
+  if (_EnumWindowsStore.filter(hwnd)) {
+    _EnumWindowsStore.hwndList.add(hwnd);
+  }
+
+  return TRUE; // 続行
+}
+
+bool isExeName(int hwnd, String targetExeName) {
+  final exePath = getExePathFromHwnd(hwnd);
+  final exeName = exePath.isNotEmpty ? p.basename(exePath.toLowerCase()) : null;
+  return exeName == p.basename(targetExeName.toLowerCase());
+}
+
+bool isClassName(int hwnd, String targetClassName) {
+  final buffer = wsalloc(MAX_PATH);
+  final len = GetClassName(hwnd, buffer, MAX_PATH);
+
+  String className = len > 0 ? buffer.toDartString() : '';
+
+  free(buffer);
+
+  return className == targetClassName;
+}
+
+/// 内部共有用ストア
+class _EnumWindowsStore {
+  static List<int> hwndList = [];
+  static bool Function(int) filter = (_) => false;
+}
+
 /// hwndからexeファイル名を取得
 String getExePathFromHwnd(int hwnd) {
   final processIdPtr = calloc<Uint32>();
@@ -44,12 +106,7 @@ String getExePathFromHwnd(int hwnd) {
   final buffer = wsalloc(MAX_PATH);
   final len = GetModuleFileNameEx(processHandle, NULL, buffer, MAX_PATH);
 
-  String exePath;
-  if (len > 0) {
-    exePath = buffer.toDartString();
-  } else {
-    exePath = '';
-  }
+  String exePath = len > 0 ? buffer.toDartString() : '';
 
   // 後処理
   free(buffer);
@@ -60,72 +117,6 @@ String getExePathFromHwnd(int hwnd) {
   }
 
   return exePath;
-}
-
-/// 指定exe名の全てのウィンドウのhwndを取得
-List<int> findWindowsByExeName(String targetExeName) {
-  final hwndList = <int>[];
-  final targetExe = p.basename(targetExeName.toLowerCase());
-
-  final enumProc = Pointer.fromFunction<WNDENUMPROC>(_enumWindowProc, 0);
-  final param = calloc<Uint64>();
-
-  _EnumWindowsStore.hwndList = hwndList;
-  _EnumWindowsStore.targetExe = targetExe;
-
-  EnumWindows(enumProc, param.address);
-  calloc.free(param);
-
-  return hwndList;
-}
-
-int _enumWindowProc(int hwnd, int lParam) {
-  // if (IsWindowVisible(hwnd) == 0 || IsIconic(hwnd) == 0) {
-  //   return TRUE;
-  // }
-  if (IsWindowVisible(hwnd) == 0) {
-    return TRUE;
-  }
-
-  final processIdPtr = calloc<Uint32>();
-  GetWindowThreadProcessId(hwnd, processIdPtr);
-  final processId = processIdPtr.value;
-  calloc.free(processIdPtr);
-
-  final processHandle = OpenProcess(
-    PROCESS_QUERY_INFORMATION | PROCESS_VM_READ,
-    FALSE,
-    processId,
-  );
-
-  if (processHandle == NULL) {
-    return TRUE;
-  }
-
-  final buffer = wsalloc(MAX_PATH);
-  final len = GetModuleFileNameEx(processHandle, NULL, buffer, MAX_PATH);
-
-  if (len > 0) {
-    final exeName = p.basename(buffer.toDartString().toLowerCase());
-
-    if (exeName == _EnumWindowsStore.targetExe) {
-      _EnumWindowsStore.hwndList.add(hwnd);
-    }
-  }
-  else {
-    debugPrint("no windows");
-  }
-
-  free(buffer);
-  CloseHandle(processHandle);
-
-  return TRUE; // 続行
-}
-
-/// 内部共有用ストア
-class _EnumWindowsStore {
-  static List<int> hwndList = [];
-  static String targetExe = '';
 }
 
 String getWindowTitle(int hwnd) {

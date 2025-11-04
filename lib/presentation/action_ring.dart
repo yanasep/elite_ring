@@ -250,7 +250,8 @@ class _ActionRingState extends ConsumerState<ActionRing>
   }
 
   void _pollCursorPosition() async {
-    if (!mounted || _showingState != ShowingState.shown) return;
+    if (!mounted) return;
+    if (_showingState != ShowingState.shown && _showingState != ShowingState.showAnim) return;
 
     try {
       final results = await Future.wait([
