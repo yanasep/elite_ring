@@ -47,43 +47,46 @@ class _ThumbnailGridState extends State<ThumbnailGrid> {
 
     return GestureDetector(
       onTap: widget.onBackgroundTap,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(8),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                // Subtract vertical padding to be precise
-                minHeight: constraints.maxHeight - 16,
-              ),
-              child: Center(
-                child: Wrap(
-                  spacing: 32,
-                  runSpacing: 32,
-                  alignment: WrapAlignment.center,
-                  children: List.generate(hwnds.length, (i) {
-                    final hwnd = hwnds[i];
-                    final sourceRect = getWinRect(hwnd);
-                    final scale = itemHeight / sourceRect.height;
-                    return ThumbnailCard(
-                      hwnd: hwnd,
-                      destinationHwnd: widget.destinationHwnd,
-                      onSelect: widget.onSelect,
-                      onClose: (closedHwnd) {
-                        closeWindow(closedHwnd);
-                        setState(() {
-                          _hwndList.remove(closedHwnd);
-                        });
-                      },
-                      width: sourceRect.width * scale,
-                      height: itemHeight.toDouble(),
-                    );
-                  }),
+      child: Container( // Add Container here for background
+        color: Colors.black.withAlpha(178), // Semi-transparent black background
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(8),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  // Subtract vertical padding to be precise
+                  minHeight: constraints.maxHeight - 16,
+                ),
+                child: Center(
+                  child: Wrap(
+                    spacing: 32,
+                    runSpacing: 32,
+                    alignment: WrapAlignment.center,
+                    children: List.generate(hwnds.length, (i) {
+                      final hwnd = hwnds[i];
+                      final sourceRect = getWinRect(hwnd);
+                      final scale = itemHeight / sourceRect.height;
+                      return ThumbnailCard(
+                        hwnd: hwnd,
+                        destinationHwnd: widget.destinationHwnd,
+                        onSelect: widget.onSelect,
+                        onClose: (closedHwnd) {
+                          closeWindow(closedHwnd);
+                          setState(() {
+                            _hwndList.remove(closedHwnd);
+                          });
+                        },
+                        width: sourceRect.width * scale,
+                        height: itemHeight.toDouble(),
+                      );
+                    }),
+                  ),
                 ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
