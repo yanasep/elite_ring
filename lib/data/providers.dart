@@ -1,4 +1,6 @@
-
+import 'package:elite_ring/data/command_executor.dart';
+import 'package:elite_ring/data/command_executor_win.dart';
+import 'package:elite_ring/util/app_window_manager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class IntValueNotifier extends Notifier<int?> {
@@ -24,3 +26,56 @@ class IsShowNotifier extends Notifier<bool> {
 
 final isShowInputNotifierProvider =
     NotifierProvider<IsShowNotifier, bool>(IsShowNotifier.new);
+
+// --- ActionRingの表示状態管理 ---
+class ActionRingVisibleNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    return false; // 初期状態は非表示
+  }
+
+  void show() {
+    state = true;
+  }
+
+  void hide() {
+    state = false;
+  }
+}
+
+final actionRingVisibleProvider =
+    NotifierProvider<ActionRingVisibleNotifier, bool>(
+        ActionRingVisibleNotifier.new);
+
+
+// --- ThumbnailGridの表示状態管理 ---
+class ThumbnailGridHwndsNotifier extends Notifier<List<int>?> {
+  @override
+  List<int>? build() {
+    return null; // 初期状態は非表示 (hwndsがnull)
+  }
+
+  void show(List<int> hwnds) {
+    state = hwnds;
+  }
+
+  void hide() {
+    state = null;
+  }
+}
+
+final thumbnailGridHwndsProvider =
+    NotifierProvider<ThumbnailGridHwndsNotifier, List<int>?>(
+        ThumbnailGridHwndsNotifier.new);
+
+// --- CommandExecutor ---
+final commandExecutorProvider = Provider<CommandExecutor>((ref) {
+  return CommandExecutorWindows(ref);
+});
+
+// --- 派生Provider ---
+final isUiVisibleProvider = Provider<bool>((ref) {
+  final isActionRingVisible = ref.watch(actionRingVisibleProvider);
+  final isThumbnailGridVisible = ref.watch(thumbnailGridHwndsProvider) != null;
+  return isActionRingVisible || isThumbnailGridVisible;
+});

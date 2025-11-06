@@ -161,6 +161,8 @@ class _ActionRingState extends ConsumerState<ActionRing>
   void _show() async {
     if (_showingState == ShowingState.shown || _showingState == ShowingState.showAnim) return;
     
+    ref.read(actionRingVisibleProvider.notifier).show();
+
     ref.read(executedButtonIndexProvider.notifier).updateIndex(null);
     ref.read(hoveredButtonIndexProvider.notifier).updateIndex(null);
     _controller.reset();
@@ -177,7 +179,6 @@ class _ActionRingState extends ConsumerState<ActionRing>
 
     ref.read(hoveredButtonIndexProvider.notifier).updateIndex(null);
 
-    await windowManager.show();
     if (_showingState != ShowingState.showAnim) return;
     await windowManager.focus();
     if (_showingState != ShowingState.showAnim) return;
@@ -226,7 +227,6 @@ class _ActionRingState extends ConsumerState<ActionRing>
         if (_showingState != ShowingState.hideAnim) return;
       }
 
-      await windowManager.hide();
       if (_showingState != ShowingState.hideAnim) return;
     }
     
@@ -235,17 +235,11 @@ class _ActionRingState extends ConsumerState<ActionRing>
     ref.read(executedButtonIndexProvider.notifier).updateIndex(null);
     ref.read(hoveredButtonIndexProvider.notifier).updateIndex(null);
     _showingState = ShowingState.hidden;
+    ref.read(actionRingVisibleProvider.notifier).hide();
   }
 
   void _executeCommand(ActionConfig action) {
-    CommandExecutor executor;
-
-    if (Platform.isWindows) {
-      executor = CommandExecutorWindows();
-    } else {
-      throw UnsupportedError('Unsupported platform');
-    }
-    
+    final executor = ref.read(commandExecutorProvider);
     executor.execute(action.args);
   }
 

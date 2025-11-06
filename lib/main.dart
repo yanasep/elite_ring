@@ -77,11 +77,25 @@ class MyApp extends ConsumerStatefulWidget {
 
 class _MyAppState extends ConsumerState<MyApp> {
 
+  int? _mainAppHwnd;
+
   @override
   void initState() {
     super.initState();
     _initTray();
+    _initHotKey();
 
+    // Get the window handle for the thumbnail destination
+    windowManager.getId().then((hwnd) {
+      if (mounted) {
+        setState(() {
+          _mainAppHwnd = hwnd;
+        });
+      }
+    });
+  }
+
+  void _initHotKey() {
     final hotKey = [ VK_XBUTTON2 ];
     globalHotKeyManager.registerHotKey(hotKey, (event) {
       if (event == ComboEventType.down) {
@@ -94,43 +108,87 @@ class _MyAppState extends ConsumerState<MyApp> {
 
   @override
   Widget build(BuildContext context) {
+    // --- Window Visibility Listener ---
+    ref.listen<bool>(isUiVisibleProvider, (_, isVisible) {
+      if (isVisible) {
+        windowManager.show();
+      } else {
+        // Add a small delay before hiding to prevent flickering
+        Future.delayed(const Duration(milliseconds: 100), () {
+          // Re-check the state before hiding, in case it changed again
+          if (!ref.read(isUiVisibleProvider)) {
+            windowManager.hide();
+          }
+        });
+      }
+    });
+
     final asyncConfig = ref.watch(configRepositoryProvider);
+    final thumbnailHwnds = ref.watch(thumbnailGridHwndsProvider);
 
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      home: asyncConfig.when(
-        loading: () {
-          final isShow = ref.read(isShowInputNotifierProvider);
-          if (isShow) {
-            // When reloading with the ring visible, position the loader at the cursor
-            return FutureBuilder<List<OffsetBase>>(
-              future: Future.wait([ screenRetriever.getCursorScreenPoint(), windowManager.getSize() ]),
-              builder: (context, snapshot) {
-                if (snapshot.hasData) {
-                  final mousePos = snapshot.data![0] as Offset;
-                  final windowSize = snapshot.data![1] as Size;
-                  // final monRect = getMonitorRect(getMouseMonitorIndex());
-                  // windowManager.setSize(Size(monRect.width.toDouble(), monRect.height.toDouble()));
-                  windowManager.setPosition(Offset(
-                      mousePos.dx - windowSize.width / 2,
-                      mousePos.dy - windowSize.height / 2));
+      home: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Stack(
+          children: [
+            // --- Main Content ---
+            asyncConfig.when(
+              loading: () {
+                final isShow = ref.read(isShowInputNotifierProvider);
+                if (isShow) {
+                  // When reloading with the ring visible, position the loader at the cursor
+                  return FutureBuilder<List<OffsetBase>>(
+                    future: Future.wait([
+                      screenRetriever.getCursorScreenPoint(),
+                      windowManager.getSize()
+                    ]),
+                    builder: (context, snapshot) {
+                      if (snapshot.hasData) {
+                        final mousePos = snapshot.data![0] as Offset;
+                        final windowSize = snapshot.data![1] as Size;
+                        windowManager.setPosition(Offset(
+                            mousePos.dx - windowSize.width / 2,
+                            mousePos.dy - windowSize.height / 2));
+                      }
+                      return const _LoadingWidget();
+                    },
+                  );
                 }
-                return const _LoadingWidget();
+                // On initial load, center the window before showing the loader
+                return FutureBuilder(
+                  future: windowManager.center(),
+                  builder: (context, snapshot) {
+                    return const _LoadingWidget();
+                  },
+                );
               },
-            );
-          }
-          // On initial load, center the window before showing the loader
-          return FutureBuilder(
-            future: windowManager.center(),
-            builder: (context, snapshot) {
-              return const _LoadingWidget();
-            },
-          );
-        },
-        error: (err, stack) =>
-            Container(color: Colors.white, child: Text(err.toString(), style: const TextStyle(fontSize: 14))),
-        data: (config) =>
-            ActionRing(viewModel: ActionRingViewModel(config: config)),
+              error: (err, stack) => Container(
+                  color: Colors.white,
+                  child: Text(err.toString(),
+                      style: const TextStyle(fontSize: 14))),
+              data: (config) =>
+                  ActionRing(viewModel: ActionRingViewModel(config: config)),
+            ),
+
+            // --- ThumbnailGrid Overlay ---
+            if (thumbnailHwnds != null && _mainAppHwnd != null)
+              ThumbnailGrid(
+                hwndList: thumbnailHwnds,
+                destinationHwnd: _mainAppHwnd!,
+                onSelect: (hwnd) {
+                  final commandExecutor = ref.read(commandExecutorProvider);
+                  commandExecutor.focusApp(hwnd);
+                  // Hide the thumbnail grid
+                  ref.read(thumbnailGridHwndsProvider.notifier).hide();
+                },
+                onBackgroundTap: () {
+                  // Hide the thumbnail grid
+                  ref.read(thumbnailGridHwndsProvider.notifier).hide();
+                },
+              ),
+          ],
+        ),
       ),
     );
   }

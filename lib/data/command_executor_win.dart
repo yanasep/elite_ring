@@ -2,13 +2,18 @@ import 'dart:io';
 
 import 'package:elite_ring/data/command_arg.dart';
 import 'package:elite_ring/data/command_executor.dart';
+import 'package:elite_ring/data/providers.dart';
 import 'package:elite_ring/data/settings.dart';
 import 'package:elite_ring/util/win_monitor_utility.dart';
 import 'package:elite_ring/util/win_toast_utility.dart';
 import 'package:elite_ring/util/win_utility.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class CommandExecutorWindows implements CommandExecutor {
+  final Ref _ref;
+  CommandExecutorWindows(this._ref);
+
   @override
   void execute(Map<String, dynamic> args) async {
     try {
@@ -33,6 +38,15 @@ class CommandExecutorWindows implements CommandExecutor {
     }
   }
 
+  @override
+  void focusApp(int id) {
+    int hwnd = id;
+    bringWindowToFront(hwnd);
+    
+    final mouseMonitorIndex = getMouseMonitorIndex();
+      moveWindowToMonitor(hwnd, targetMonitorIndex: mouseMonitorIndex);
+  }
+
   void _executeApp(CommandArg arg) async {
     if (!Platform.isWindows) throw Exception();
     
@@ -48,42 +62,29 @@ class CommandExecutorWindows implements CommandExecutor {
       hwnds = findWindowsByExeName(exeName);
     }
 
-    int hwnd = 0;
     if (hwnds.length == 1) {
-      hwnd = hwnds[0];
-    }
-    else if (hwnds.isNotEmpty) {
-      hwnd = await _selectWindow(hwnds);
-    }
-
-    if (hwnd != 0) {
+      final hwnd = hwnds[0];
       bringWindowToFront(hwnd);
-    }
-    else {
+      moveWindowToMonitor(hwnd, targetMonitorIndex: mouseMonitorIndex);
+    } else if (hwnds.isNotEmpty) {
+      // Just show the selection UI. The rest is handled by the UI's callback.
+      _selectWindow(hwnds);
+    } else {
+      // No existing window found, run a new process
       debugPrint("Window not found. Running a new process.");
       final runTarget = arg.get('run_target');
       if (runTarget != null) {
         final process = await Process.start(runTarget, []);
-        hwnd = await waitForProcessHwnd(process.pid);
+        final hwnd = await waitForProcessHwnd(process.pid);
+        if (hwnd != 0) {
+            moveWindowToMonitor(hwnd, targetMonitorIndex: mouseMonitorIndex);
+        }
       }
     }
-
-    moveWindowToMonitor(hwnd, targetMonitorIndex: mouseMonitorIndex);
   }
 
-  Future<int> _selectWindow(List<int> hwnds) {
-
-    // await showThumbGrid(hwnds);
-    // final destHwnd = await windowManager.getNativeWindowHandle();
-    // // hwndList は他のアプリウィンドウのハンドル一覧
-    // return ThumbnailGrid(
-    //   hwndList: hwndList,
-    //   destinationHwnd: destHwnd,
-    //   onSelect: (hwnd) {
-    //     print('Selected window: $hwnd');
-    //   },
-    // );
-    return Future.value(hwnds[0]);
+  void _selectWindow(List<int> hwnds) {
+    _ref.read(thumbnailGridHwndsProvider.notifier).show(hwnds);
   }
 
   /// 指定プロセスのwindowが取得できるまで待つ
