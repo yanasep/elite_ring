@@ -108,18 +108,65 @@ class _MyAppState extends ConsumerState<MyApp> {
 
   @override
   Widget build(BuildContext context) {
-    // --- Window Visibility Listener ---
-    ref.listen<bool>(isUiVisibleProvider, (_, isVisible) {
-      if (isVisible) {
-        windowManager.show();
-      } else {
-        // Add a small delay before hiding to prevent flickering
-        Future.delayed(const Duration(milliseconds: 100), () {
-          // Re-check the state before hiding, in case it changed again
-          if (!ref.read(isUiVisibleProvider)) {
+    // --- Window State Machine Listener ---
+    ref.listen<WindowDisplayState>(windowDisplayStateProvider, (previous, next) async {
+      switch (next) {
+        case WindowDisplayState.hidden:
+          // If coming from the grid, hide immediately for responsiveness.
+          // Otherwise, delay to prevent flicker when closing the ring.
+          if (previous == WindowDisplayState.grid) {
             windowManager.hide();
+          } else {
+            Future.delayed(const Duration(milliseconds: 100), () {
+              if (ref.read(windowDisplayStateProvider) == WindowDisplayState.hidden) {
+                windowManager.hide();
+              }
+            });
           }
-        });
+          break;
+
+        case WindowDisplayState.ring:
+          const ringSize = Size(500, 500);
+          final cursorPoint = await screenRetriever.getCursorScreenPoint();
+          final position = Offset(
+              cursorPoint.dx - ringSize.width / 2,
+              cursorPoint.dy - ringSize.height / 2);
+
+          if (await windowManager.isMaximized()) {
+              await windowManager.unmaximize();
+          }
+          await windowManager.setSize(ringSize);
+          await windowManager.setPosition(position);
+          await windowManager.show();
+          await windowManager.focus();
+          break;
+
+        case WindowDisplayState.grid:
+          final cursorPoint = await screenRetriever.getCursorScreenPoint();
+          final allDisplays = await screenRetriever.getAllDisplays();
+          Display? targetDisplay;
+          for (final display in allDisplays) {
+            final displayRect = Rect.fromLTWH(
+              display.visiblePosition?.dx ?? 0,
+              display.visiblePosition?.dy ?? 0,
+              display.visibleSize?.width ?? 0,
+              display.visibleSize?.height ?? 0,
+            );
+            if (displayRect.contains(cursorPoint)) {
+              targetDisplay = display;
+              break;
+            }
+          }
+          targetDisplay ??= await screenRetriever.getPrimaryDisplay();
+
+          if (await windowManager.isMaximized()) {
+            await windowManager.unmaximize();
+          }
+          await windowManager.setPosition(targetDisplay.visiblePosition ?? Offset.zero);
+          await windowManager.setSize(targetDisplay.visibleSize ?? const Size(1280, 720));
+          await windowManager.show();
+          await windowManager.focus();
+          break;
       }
     });
 
@@ -134,35 +181,7 @@ class _MyAppState extends ConsumerState<MyApp> {
           children: [
             // --- Main Content ---
             asyncConfig.when(
-              loading: () {
-                final isShow = ref.read(isShowInputNotifierProvider);
-                if (isShow) {
-                  // When reloading with the ring visible, position the loader at the cursor
-                  return FutureBuilder<List<OffsetBase>>(
-                    future: Future.wait([
-                      screenRetriever.getCursorScreenPoint(),
-                      windowManager.getSize()
-                    ]),
-                    builder: (context, snapshot) {
-                      if (snapshot.hasData) {
-                        final mousePos = snapshot.data![0] as Offset;
-                        final windowSize = snapshot.data![1] as Size;
-                        windowManager.setPosition(Offset(
-                            mousePos.dx - windowSize.width / 2,
-                            mousePos.dy - windowSize.height / 2));
-                      }
-                      return const _LoadingWidget();
-                    },
-                  );
-                }
-                // On initial load, center the window before showing the loader
-                return FutureBuilder(
-                  future: windowManager.center(),
-                  builder: (context, snapshot) {
-                    return const _LoadingWidget();
-                  },
-                );
-              },
+              loading: () => const _LoadingWidget(),
               error: (err, stack) => Container(
                   color: Colors.white,
                   child: Text(err.toString(),
@@ -177,13 +196,10 @@ class _MyAppState extends ConsumerState<MyApp> {
                 hwndList: thumbnailHwnds,
                 destinationHwnd: _mainAppHwnd!,
                 onSelect: (hwnd) {
-                  final commandExecutor = ref.read(commandExecutorProvider);
-                  commandExecutor.focusApp(hwnd);
-                  // Hide the thumbnail grid
+                  ref.read(commandExecutorProvider).focusApp(hwnd);
                   ref.read(thumbnailGridHwndsProvider.notifier).hide();
                 },
                 onBackgroundTap: () {
-                  // Hide the thumbnail grid
                   ref.read(thumbnailGridHwndsProvider.notifier).hide();
                 },
               ),

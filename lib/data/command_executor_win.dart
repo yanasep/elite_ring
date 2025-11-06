@@ -44,7 +44,7 @@ class CommandExecutorWindows implements CommandExecutor {
     bringWindowToFront(hwnd);
     
     final mouseMonitorIndex = getMouseMonitorIndex();
-      moveWindowToMonitor(hwnd, targetMonitorIndex: mouseMonitorIndex);
+    moveWindowToMonitor(hwnd, targetMonitorIndex: mouseMonitorIndex);
   }
 
   void _executeApp(CommandArg arg) async {

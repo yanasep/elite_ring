@@ -160,7 +160,11 @@ class _ActionRingState extends ConsumerState<ActionRing>
 
   void _show() async {
     if (_showingState == ShowingState.shown || _showingState == ShowingState.showAnim) return;
+
+    // Hide ThumbnailGrid if it's open
+    ref.read(thumbnailGridHwndsProvider.notifier).hide();
     
+    // Notify that the ring should be visible
     ref.read(actionRingVisibleProvider.notifier).show();
 
     ref.read(executedButtonIndexProvider.notifier).updateIndex(null);
@@ -169,20 +173,8 @@ class _ActionRingState extends ConsumerState<ActionRing>
     _executionController.reset();
 
     _showingState = ShowingState.showAnim;
-    final mouse = await screenRetriever.getCursorScreenPoint();
-    final windowSize = await windowManager.getSize();
-    if (_showingState != ShowingState.showAnim) return;
-    await windowManager.setPosition(
-      Offset(mouse.dx - windowSize.width / 2, mouse.dy - windowSize.height / 2),
-    );
-    if (_showingState != ShowingState.showAnim) return;
 
-    ref.read(hoveredButtonIndexProvider.notifier).updateIndex(null);
-
-    if (_showingState != ShowingState.showAnim) return;
-    await windowManager.focus();
-    if (_showingState != ShowingState.showAnim) return;
-    _controller.duration = Duration(milliseconds: 100);
+    _controller.duration = const Duration(milliseconds: 100);
     _controller.forward(from: 0);
     await Future.delayed(_controller.duration ?? Duration.zero);
     if (_showingState != ShowingState.showAnim) return;
