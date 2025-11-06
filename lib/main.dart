@@ -126,38 +126,21 @@ class _MyAppState extends ConsumerState<MyApp> {
           break;
 
         case WindowDisplayState.ring:
-          const ringSize = Size(500, 500);
           final cursorPoint = await screenRetriever.getCursorScreenPoint();
-          final position = Offset(
-              cursorPoint.dx - ringSize.width / 2,
-              cursorPoint.dy - ringSize.height / 2);
+          final Display targetDisplay = await getNearestDisplay(cursorPoint);
 
           if (await windowManager.isMaximized()) {
               await windowManager.unmaximize();
           }
-          await windowManager.setSize(ringSize);
-          await windowManager.setPosition(position);
+          await windowManager.setPosition(targetDisplay.visiblePosition ?? Offset.zero);
+          await windowManager.setSize(targetDisplay.visibleSize ?? const Size(1280, 720));
           await windowManager.show();
           await windowManager.focus();
           break;
 
         case WindowDisplayState.grid:
           final cursorPoint = await screenRetriever.getCursorScreenPoint();
-          final allDisplays = await screenRetriever.getAllDisplays();
-          Display? targetDisplay;
-          for (final display in allDisplays) {
-            final displayRect = Rect.fromLTWH(
-              display.visiblePosition?.dx ?? 0,
-              display.visiblePosition?.dy ?? 0,
-              display.visibleSize?.width ?? 0,
-              display.visibleSize?.height ?? 0,
-            );
-            if (displayRect.contains(cursorPoint)) {
-              targetDisplay = display;
-              break;
-            }
-          }
-          targetDisplay ??= await screenRetriever.getPrimaryDisplay();
+          final Display targetDisplay = await getNearestDisplay(cursorPoint);
 
           if (await windowManager.isMaximized()) {
             await windowManager.unmaximize();
@@ -207,6 +190,25 @@ class _MyAppState extends ConsumerState<MyApp> {
         ),
       ),
     );
+  }
+
+  Future<Display> getNearestDisplay(Offset point) async {
+    final allDisplays = await screenRetriever.getAllDisplays();
+    Display? targetDisplay;
+    for (final display in allDisplays) {
+      final displayRect = Rect.fromLTWH(
+        display.visiblePosition?.dx ?? 0,
+        display.visiblePosition?.dy ?? 0,
+        display.visibleSize?.width ?? 0,
+        display.visibleSize?.height ?? 0,
+      );
+      if (displayRect.contains(point)) {
+        targetDisplay = display;
+        break;
+      }
+    }
+
+    return targetDisplay ?? await screenRetriever.getPrimaryDisplay();
   }
 
   Future<void> _initTray() async {

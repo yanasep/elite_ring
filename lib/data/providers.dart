@@ -1,6 +1,5 @@
 import 'package:elite_ring/data/command_executor.dart';
 import 'package:elite_ring/data/command_executor_win.dart';
-import 'package:elite_ring/util/app_window_manager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 enum WindowDisplayState { hidden, ring, grid }
@@ -77,8 +76,9 @@ class ThumbnailGridHwndsNotifier extends Notifier<List<int>?> {
 }
 
 final thumbnailGridHwndsProvider =
-    NotifierProvider<ThumbnailGridHwndsNotifier, List<int>?>( 
+    NotifierProvider<ThumbnailGridHwndsNotifier, List<int>?>(
         ThumbnailGridHwndsNotifier.new);
+
 
 // --- CommandExecutor ---
 final commandExecutorProvider = Provider<CommandExecutor>((ref) {

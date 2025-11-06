@@ -39,6 +39,7 @@ class _ActionRingState extends ConsumerState<ActionRing>
   with TickerProviderStateMixin, WindowListener {
   
   Offset _center = Offset.zero;
+  Offset _cursorLocalPosition = Offset.zero;
   late AnimationController _controller;
   late AnimationController _executionController;
   ShowingState _showingState = ShowingState.notInitialized;
@@ -57,15 +58,6 @@ class _ActionRingState extends ConsumerState<ActionRing>
     );
 
     windowManager.addListener(this);
-    
-    // ウィジェット中央を基準に
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      setState(() {
-        final box = context.findRenderObject() as RenderBox;
-        _center = box.size.center(Offset.zero);
-      });
-    });
   }
 
   @override
@@ -88,27 +80,37 @@ class _ActionRingState extends ConsumerState<ActionRing>
           opacity: opacity,
           child: Transform.rotate(
             angle: rotation,
-            child: Center(
-              child: Stack(
-                alignment: Alignment.center,
-                children: <Widget>[
-                  // アクションボタン
-                  for (int i = 0; i < config.actions.length; i++)
-                    ActionButton(
-                      viewModel: ActionButtonViewModel(
-                        index: i,
-                        offset: _calcOffset(config.radius * opacity, i, config.actions.length),
-                        iconCodeOrPath: config.actions[i].iconCodeOrPath,
-                        isColorIcon: config.actions[i].isColorIcon,
-                        size: config.iconSize,
-                      )
+            child: Stack(
+              children: [
+                Positioned(
+                  left: _cursorLocalPosition.dx - config.radius,
+                  top: _cursorLocalPosition.dy - config.radius,
+                  child: SizedBox(
+                    width: config.radius * 2,
+                    height: config.radius * 2,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: <Widget>[
+                        // アクションボタン
+                        for (int i = 0; i < config.actions.length; i++)
+                          ActionButton(
+                            viewModel: ActionButtonViewModel(
+                              index: i,
+                              offset: _calcOffset(config.radius * opacity, i, config.actions.length),
+                              iconCodeOrPath: config.actions[i].iconCodeOrPath,
+                              isColorIcon: config.actions[i].isColorIcon,
+                              size: config.iconSize,
+                            )
+                          ),
+                        Opacity(
+                          opacity: executionOpacity,
+                          child: CenterIcon()
+                        ),
+                      ],
                     ),
-                  Opacity(
-                    opacity: executionOpacity,
-                    child: CenterIcon()
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         );
@@ -173,6 +175,15 @@ class _ActionRingState extends ConsumerState<ActionRing>
     _executionController.reset();
 
     _showingState = ShowingState.showAnim;
+
+    final results = await Future.wait([
+      screenRetriever.getCursorScreenPoint(),
+      windowManager.getPosition(),
+    ]);
+    final cursorGlobal = results[0];
+    final windowPosition = results[1];
+    _cursorLocalPosition = cursorGlobal - windowPosition;
+    _center = _cursorLocalPosition; // Set _center to the cursor's local position
 
     _controller.duration = const Duration(milliseconds: 100);
     _controller.forward(from: 0);
