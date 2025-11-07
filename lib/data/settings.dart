@@ -2,7 +2,7 @@
 
 class RingConfig {
   final List<ActionConfig> actions;
-  final ActionConfig? seconaryButtonAction;
+  final Map<String, dynamic>? seconaryButtonCommand;
   final double radius;
   final double innerRadius;
   final double outerRadius;
@@ -10,7 +10,7 @@ class RingConfig {
 
   RingConfig({
     required this.actions,
-    this.seconaryButtonAction,
+    this.seconaryButtonCommand,
     double? radius,
     double? innerRadius,
     double? outerRadius,

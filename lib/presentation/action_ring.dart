@@ -1,8 +1,5 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math';
-import 'package:elite_ring/data/command_executor.dart';
-import 'package:elite_ring/data/command_executor_win.dart';
 import 'package:elite_ring/data/providers.dart';
 import 'package:elite_ring/data/settings.dart';
 import 'package:elite_ring/presentation/action_button.dart';
@@ -246,8 +243,8 @@ class _ActionRingState extends ConsumerState<ActionRing>
     final prevSecondaryState = _secondaryKeyState;
     _secondaryKeyState = GetKeyState(VK_RBUTTON);
     final secondaryKeyPressed = _secondaryKeyState != prevSecondaryState;
-    if (secondaryKeyPressed && widget.viewModel.config.seconaryButtonAction != null) {
-      ref.read(commandExecutorProvider).execute(widget.viewModel.config.seconaryButtonAction!.args);
+    if (secondaryKeyPressed && widget.viewModel.config.seconaryButtonCommand != null) {
+      ref.read(commandExecutorProvider).execute(widget.viewModel.config.seconaryButtonCommand!);
       return;
     }
 

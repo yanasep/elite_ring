@@ -16,13 +16,33 @@ class CommandArg {
     final val = _argMap[key] as String?;
     if (val == null) return null;
 
-    var arg = val;
+    return _processString(val);
+  }
+  
+  T? getAs<T>(String key) {
+    return _argMap[key] as T?;
+  }
 
-    // 外部で登録された全processorを順に適用
-    for (final processor in _processors) {
-      arg = processor(arg);
+  List<String> getList(String key) {
+
+    final list = _argMap[key] as List<dynamic>?;
+    if (list == null) return List<String>.empty();
+
+    final result = <String>[];
+    for (final item in list) {
+      final val = item as String?;
+      if (val == null) continue;
+      result.add(_processString(val));
     }
 
-    return arg;
+    return result;
+  }
+
+  String _processString(String value) {
+    for (final processor in _processors) {
+      value = processor(value);
+    }
+
+    return value;
   }
 }

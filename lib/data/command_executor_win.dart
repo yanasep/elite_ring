@@ -55,14 +55,24 @@ class CommandExecutorWindows implements CommandExecutor {
 
     final targetClass = arg.get('class');
     final targetExe = arg.get('exe');
+    final excludeClasses = arg.getList('excludeClasses');
+    final excludeExes = arg.getList('excludeExes');
     final hwnds = findWindowsByFilter((className, exePath) {
       if (targetClass != null && className != targetClass) return false;
       if (targetExe != null && p.basename(exePath.toLowerCase()) != p.basename(targetExe.toLowerCase())) return false;
+
+      for (final excludeClass in excludeClasses) {
+        if (className == excludeClass) return false;
+      }
+      for (final excludeExe in excludeExes) {
+        if (p.basename(exePath.toLowerCase()) == p.basename(excludeExe.toLowerCase())) return false;
+      }
       
       return true;
     });
 
-    if (hwnds.length == 1) {
+    bool forceShowSelector = arg.getAs<bool>('forceShowSelector') ?? false;
+    if (hwnds.length == 1 && !forceShowSelector) {
       final hwnd = hwnds[0];
       bringWindowToFront(hwnd);
       moveWindowToMonitor(hwnd, targetMonitorIndex: mouseMonitorIndex);

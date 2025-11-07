@@ -45,12 +45,33 @@ List<int> findWindows(bool Function(int) filter) {
 }
 
 int _enumWindowProc(int hwnd, int lParam) {
-  // if (IsWindowVisible(hwnd) == 0 || IsIconic(hwnd) == 0) {
-  //   return TRUE;
-  // }
-  if (IsWindowVisible(hwnd) == 0) {
+  if (IsWindow(hwnd) == FALSE || IsMenu(hwnd) == TRUE) {
     return TRUE;
   }
+  if (IsWindowVisible(hwnd) == FALSE) {
+    return TRUE;
+  }
+    // 3. スタイルチェック
+  final style = GetWindowLongPtr(hwnd, GWL_STYLE);
+  final exStyle = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
+
+  if ((style & WS_OVERLAPPEDWINDOW) != WS_OVERLAPPEDWINDOW) return TRUE;
+  if ((exStyle & WS_EX_TOOLWINDOW) != 0) return TRUE;
+
+  // 4. 親ウィンドウを持たない（トップレベルウィンドウ）
+  if (GetParent(hwnd) != 0) return TRUE;
+
+  if (GetWindowTextLength(hwnd) == 0) {
+    return TRUE;
+  }
+    // 自分自身のプロセスを除外
+  final currentPid = GetCurrentProcessId();
+  final hwndPidPtr = calloc<Uint32>();
+  GetWindowThreadProcessId(hwnd, hwndPidPtr);
+  final hwndPid = hwndPidPtr.value;
+  calloc.free(hwndPidPtr);
+
+  if (hwndPid == currentPid) return TRUE;
 
   if (_EnumWindowsStore.filter(hwnd)) {
     _EnumWindowsStore.hwndList.add(hwnd);

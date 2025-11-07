@@ -1,5 +1,6 @@
+// ignore_for_file: non_constant_identifier_names, camel_case_types, constant_identifier_names
+
 import 'dart:ffi';
-import 'package:ffi/ffi.dart';
 import 'package:win32/win32.dart';
 
 /// DWM API のバインディングを自前定義
