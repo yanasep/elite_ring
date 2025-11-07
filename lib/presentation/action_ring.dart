@@ -76,43 +76,49 @@ class _ActionRingState extends ConsumerState<ActionRing>
       _onChangeShowHideInput(isShow);
     });
 
-    var result = AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        final executionOpacity = 1.0 - CurvedAnimation(
-          parent: _executionController, curve: Curves.easeOut
-        ).value;
-        final rotation = Tween<double>(begin: -pi / 4, end: 0).transform(opacity);
-        
-        return Opacity(
-          opacity: opacity,
-          child: Transform.rotate(
-            angle: rotation,
-            child: Center(
-              child: Stack(
-                alignment: Alignment.center,
-                children: <Widget>[
-                  // アクションボタン
-                  for (int i = 0; i < config.actions.length; i++)
-                    ActionButton(
-                      viewModel: ActionButtonViewModel(
-                        index: i,
-                        offset: _calcOffset(config.radius * opacity, i, config.actions.length),
-                        iconCodeOrPath: config.actions[i].iconCodeOrPath,
-                        isColorIcon: config.actions[i].isColorIcon,
-                        size: config.iconSize,
-                      )
+    var result = GestureDetector(
+      onSecondaryTap: () {
+        // ref.read(commandExecutorProvider).
+        ref.read(thumbnailGridHwndsProvider.notifier).show([]);
+      },
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, child) {
+          final executionOpacity = 1.0 - CurvedAnimation(
+            parent: _executionController, curve: Curves.easeOut
+          ).value;
+          final rotation = Tween<double>(begin: -pi / 4, end: 0).transform(opacity);
+          
+          return Opacity(
+            opacity: opacity,
+            child: Transform.rotate(
+              angle: rotation,
+              child: Center(
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: <Widget>[
+                    // アクションボタン
+                    for (int i = 0; i < config.actions.length; i++)
+                      ActionButton(
+                        viewModel: ActionButtonViewModel(
+                          index: i,
+                          offset: _calcOffset(config.radius * opacity, i, config.actions.length),
+                          iconCodeOrPath: config.actions[i].iconCodeOrPath,
+                          isColorIcon: config.actions[i].isColorIcon,
+                          size: config.iconSize,
+                        )
+                      ),
+                    Opacity(
+                      opacity: executionOpacity,
+                      child: CenterIcon()
                     ),
-                  Opacity(
-                    opacity: executionOpacity,
-                    child: CenterIcon()
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
     
     if (_showingState == ShowingState.showAnim) {

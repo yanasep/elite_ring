@@ -39,9 +39,15 @@ class _ThumbnailGridState extends State<ThumbnailGrid> {
     final itemHeight = 300;
 
     if (hwnds.isEmpty) {
-      return const Center(
-        child: Text('No Windows Detected',
-            style: TextStyle(fontSize: 18, color: Colors.white70)),
+      return GestureDetector(
+      onTap: widget.onBackgroundTap,
+        child: Container(
+          color: Colors.black.withAlpha(178),
+          child: const Center(
+            child: Text('No Windows Detected',
+                style: TextStyle(fontSize: 18, color: Colors.white70)),
+          ),
+        ),
       );
     }
 
