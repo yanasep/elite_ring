@@ -39,7 +39,8 @@ class ConfigReposiroty extends AsyncNotifier<RingConfig> {
       }).toList();
       
       return RingConfig(
-        actions: actions, 
+        actions: actions,
+        seconaryButtonAction: data['seconaryButtonAction'],
         radius: (data['radius'] as num?)?.toDouble(), 
         innerRadius: (data['innerRadius'] as num?)?.toDouble(),
         outerRadius: (data['outerRadius'] as num?)?.toDouble(),

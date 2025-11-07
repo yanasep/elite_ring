@@ -2,6 +2,7 @@
 
 class RingConfig {
   final List<ActionConfig> actions;
+  final ActionConfig? seconaryButtonAction;
   final double radius;
   final double innerRadius;
   final double outerRadius;
@@ -9,11 +10,13 @@ class RingConfig {
 
   RingConfig({
     required this.actions,
+    this.seconaryButtonAction,
     double? radius,
     double? innerRadius,
     double? outerRadius,
     double? iconSize,
-    }) : radius = radius ?? 100,
+    }) : 
+      radius = radius ?? 100,
       innerRadius = innerRadius ?? 10,
       outerRadius = outerRadius ?? 10,
       iconSize = iconSize ?? 56;

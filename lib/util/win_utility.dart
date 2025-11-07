@@ -16,6 +16,10 @@ int findWindowByClass(String className) {
   return hwnd;
 }
 
+List<int> findWindowsByFilter(bool Function(String className, String exePath) filter) {
+  return findWindows((hwnd) => filterByClassAndExe(hwnd, filter));
+}
+
 List<int> findWindowsByClass(String className) {
   return findWindows((hwnd) => isClassName(hwnd, className));
 }
@@ -70,6 +74,19 @@ bool isClassName(int hwnd, String targetClassName) {
   free(buffer);
 
   return className == targetClassName;
+}
+
+bool filterByClassAndExe(int hwnd, bool Function(String className, String exePath) filter) {
+  // class
+  final buffer = wsalloc(MAX_PATH);
+  final len = GetClassName(hwnd, buffer, MAX_PATH);
+  String className = len > 0 ? buffer.toDartString() : '';
+  free(buffer);
+
+  // exe
+  final exePath = getExePathFromHwnd(hwnd);
+
+  return filter(className, exePath);
 }
 
 /// 内部共有用ストア

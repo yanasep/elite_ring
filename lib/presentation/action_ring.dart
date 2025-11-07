@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
+import 'package:win32/win32.dart';
 
 class ActionRingViewModel {
   final RingConfig config;
@@ -43,6 +44,7 @@ class _ActionRingState extends ConsumerState<ActionRing>
   late AnimationController _executionController;
   ShowingState _showingState = ShowingState.notInitialized;
   Timer? _cursorPollTimer;
+  int _secondaryKeyState = 0;
   
   @override
   void initState() {
@@ -76,49 +78,43 @@ class _ActionRingState extends ConsumerState<ActionRing>
       _onChangeShowHideInput(isShow);
     });
 
-    var result = GestureDetector(
-      onSecondaryTap: () {
-        // ref.read(commandExecutorProvider).
-        ref.read(thumbnailGridHwndsProvider.notifier).show([]);
-      },
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, child) {
-          final executionOpacity = 1.0 - CurvedAnimation(
-            parent: _executionController, curve: Curves.easeOut
-          ).value;
-          final rotation = Tween<double>(begin: -pi / 4, end: 0).transform(opacity);
-          
-          return Opacity(
-            opacity: opacity,
-            child: Transform.rotate(
-              angle: rotation,
-              child: Center(
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: <Widget>[
-                    // アクションボタン
-                    for (int i = 0; i < config.actions.length; i++)
-                      ActionButton(
-                        viewModel: ActionButtonViewModel(
-                          index: i,
-                          offset: _calcOffset(config.radius * opacity, i, config.actions.length),
-                          iconCodeOrPath: config.actions[i].iconCodeOrPath,
-                          isColorIcon: config.actions[i].isColorIcon,
-                          size: config.iconSize,
-                        )
-                      ),
-                    Opacity(
-                      opacity: executionOpacity,
-                      child: CenterIcon()
+    var result = AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final executionOpacity = 1.0 - CurvedAnimation(
+          parent: _executionController, curve: Curves.easeOut
+        ).value;
+        final rotation = Tween<double>(begin: -pi / 4, end: 0).transform(opacity);
+        
+        return Opacity(
+          opacity: opacity,
+          child: Transform.rotate(
+            angle: rotation,
+            child: Center(
+              child: Stack(
+                alignment: Alignment.center,
+                children: <Widget>[
+                  // アクションボタン
+                  for (int i = 0; i < config.actions.length; i++)
+                    ActionButton(
+                      viewModel: ActionButtonViewModel(
+                        index: i,
+                        offset: _calcOffset(config.radius * opacity, i, config.actions.length),
+                        iconCodeOrPath: config.actions[i].iconCodeOrPath,
+                        isColorIcon: config.actions[i].isColorIcon,
+                        size: config.iconSize,
+                      )
                     ),
-                  ],
-                ),
+                  Opacity(
+                    opacity: executionOpacity,
+                    child: CenterIcon()
+                  ),
+                ],
               ),
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
     
     if (_showingState == ShowingState.showAnim) {
@@ -166,6 +162,8 @@ class _ActionRingState extends ConsumerState<ActionRing>
 
   void _show() async {
     if (_showingState == ShowingState.shown || _showingState == ShowingState.showAnim) return;
+
+    _secondaryKeyState = GetKeyState(VK_RBUTTON);
 
     // Hide ThumbnailGrid if it's open
     ref.read(thumbnailGridHwndsProvider.notifier).hide();
@@ -244,6 +242,14 @@ class _ActionRingState extends ConsumerState<ActionRing>
   void _pollCursorPosition() async {
     if (!mounted) return;
     if (_showingState != ShowingState.shown && _showingState != ShowingState.showAnim) return;
+
+    final prevSecondaryState = _secondaryKeyState;
+    _secondaryKeyState = GetKeyState(VK_RBUTTON);
+    final secondaryKeyPressed = _secondaryKeyState != prevSecondaryState;
+    if (secondaryKeyPressed && widget.viewModel.config.seconaryButtonAction != null) {
+      ref.read(commandExecutorProvider).execute(widget.viewModel.config.seconaryButtonAction!.args);
+      return;
+    }
 
     try {
       final results = await Future.wait([

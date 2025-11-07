@@ -9,6 +9,7 @@ import 'package:elite_ring/util/win_toast_utility.dart';
 import 'package:elite_ring/util/win_utility.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 
 class CommandExecutorWindows implements CommandExecutor {
   final Ref _ref;
@@ -52,15 +53,14 @@ class CommandExecutorWindows implements CommandExecutor {
     
     final mouseMonitorIndex = getMouseMonitorIndex();
 
-    List<int> hwnds = [];
-    final className = arg.get('class');
-    final exeName = arg.get('exe');
-    if (className != null) {
-      hwnds = findWindowsByClass(className);
-    }
-    else if (exeName != null) {
-      hwnds = findWindowsByExeName(exeName);
-    }
+    final targetClass = arg.get('class');
+    final targetExe = arg.get('exe');
+    final hwnds = findWindowsByFilter((className, exePath) {
+      if (targetClass != null && className != targetClass) return false;
+      if (targetExe != null && p.basename(exePath.toLowerCase()) != p.basename(targetExe.toLowerCase())) return false;
+      
+      return true;
+    });
 
     if (hwnds.length == 1) {
       final hwnd = hwnds[0];
