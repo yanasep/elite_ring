@@ -52,10 +52,10 @@ int _enumWindowProc(int hwnd, int lParam) {
     return TRUE;
   }
     // 3. スタイルチェック
-  final style = GetWindowLongPtr(hwnd, GWL_STYLE);
+  // final style = GetWindowLongPtr(hwnd, GWL_STYLE);
   final exStyle = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
 
-  if ((style & WS_OVERLAPPEDWINDOW) != WS_OVERLAPPEDWINDOW) return TRUE;
+  // if ((style & WS_OVERLAPPEDWINDOW) != WS_OVERLAPPEDWINDOW) return TRUE;
   if ((exStyle & WS_EX_TOOLWINDOW) != 0) return TRUE;
 
   // 4. 親ウィンドウを持たない（トップレベルウィンドウ）
