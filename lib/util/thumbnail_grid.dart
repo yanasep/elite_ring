@@ -1,4 +1,4 @@
-import 'dart:async';
+
 import 'dart:ffi';
 import 'package:elite_ring/util/win_thumbnail_utility.dart';
 import 'package:elite_ring/util/win_utility.dart';
@@ -12,6 +12,7 @@ class ThumbnailGrid extends StatefulWidget {
   final void Function(int hwnd) onSelect;
   final void Function()? onBackgroundTap;
   final int destinationHwnd; // Flutterウィンドウ自身のHWND
+  final bool canStartAnimation; // 親からアニメーション開始を指示
 
   const ThumbnailGrid({
     super.key,
@@ -19,6 +20,7 @@ class ThumbnailGrid extends StatefulWidget {
     required this.onSelect,
     this.onBackgroundTap,
     required this.destinationHwnd,
+    this.canStartAnimation = false,
   });
 
   @override
@@ -29,6 +31,7 @@ class _ThumbnailGridState extends State<ThumbnailGrid> {
   late List<int> _hwndList;
   late final ScrollController _scrollController;
   late final List<GlobalKey<_ThumbnailCardState>> _cardKeys;
+  bool _animationStarted = false;
 
   @override
   void initState() {
@@ -37,6 +40,49 @@ class _ThumbnailGridState extends State<ThumbnailGrid> {
     _cardKeys = List.generate(_hwndList.length, (_) => GlobalKey<_ThumbnailCardState>());
     _scrollController = ScrollController();
     _scrollController.addListener(_onScroll);
+
+    if (widget.canStartAnimation) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _startCardAnimations());
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant ThumbnailGrid oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // canStartAnimationがfalseからtrueに変わった瞬間にアニメーションを開始
+    if (widget.canStartAnimation && !oldWidget.canStartAnimation) {
+      _startCardAnimations();
+    }
+  }
+
+  void _startCardAnimations() {
+    if (!mounted || _animationStarted) return;
+    _animationStarted = true;
+
+    final screenSize = MediaQuery.of(context).size;
+    final screenCenter = Offset(screenSize.width / 2, screenSize.height / 2);
+
+    for (final key in _cardKeys) {
+      final cardState = key.currentState;
+      final cardContext = key.currentContext;
+      if (cardState == null || cardContext == null) continue;
+
+      final renderBox = cardContext.findRenderObject() as RenderBox;
+      final cardSize = renderBox.size;
+      final cardPosition = renderBox.localToGlobal(Offset.zero);
+      final cardCenter = Offset(cardPosition.dx + cardSize.width / 2, cardPosition.dy + cardSize.height / 2);
+      
+      final vector = cardCenter - screenCenter;
+      
+      if (vector.distance == 0) {
+        cardState.startAnimation(const Offset(0, 0.2));
+        continue;
+      }
+
+      final normalized = vector / vector.distance;
+      final beginOffset = normalized * 0.3; 
+      cardState.startAnimation(beginOffset);
+    }
   }
 
   @override
@@ -154,7 +200,7 @@ class _ThumbnailCardState extends State<ThumbnailCard> with SingleTickerProvider
   bool _isHovered = false;
 
   late final AnimationController _animationController;
-  late final Animation<Offset> _slideAnimation;
+  Animation<Offset>? _slideAnimation;
 
   @override
   void initState() {
@@ -171,20 +217,24 @@ class _ThumbnailCardState extends State<ThumbnailCard> with SingleTickerProvider
       duration: const Duration(milliseconds: 100),
     );
 
-    _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, 0.2),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _animationController,
-      curve: Curves.easeOut,
-    ));
-
     _animationController.addListener(() {
       if (mounted) {
         updateThumbnail();
       }
     });
+  }
 
+  void startAnimation(Offset begin) {
+    if (!mounted) return;
+    setState(() {
+      _slideAnimation = Tween<Offset>(
+        begin: begin,
+        end: Offset.zero,
+      ).animate(CurvedAnimation(
+        parent: _animationController,
+        curve: Curves.easeOut,
+      ));
+    });
     _animationController.forward();
   }
 
@@ -200,8 +250,13 @@ class _ThumbnailCardState extends State<ThumbnailCard> with SingleTickerProvider
   Widget build(BuildContext context) {
     final title = getWindowTitle(widget.hwnd);
 
+    if (_slideAnimation == null) {
+      // アニメーションが準備できるまで、同じサイズの透明なボックスを表示してレイアウトを維持
+      return SizedBox(width: widget.width, height: widget.height + 38);
+    }
+
     return SlideTransition(
-      position: _slideAnimation,
+      position: _slideAnimation!,
       child: GestureDetector(
         onTap: () => widget.onSelect(widget.hwnd),
         child: MouseRegion(

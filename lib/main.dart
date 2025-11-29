@@ -110,6 +110,7 @@ class _MyAppState extends ConsumerState<MyApp> {
     ref.listen<WindowDisplayState>(windowDisplayStateProvider, (previous, next) async {
       switch (next) {
         case WindowDisplayState.hidden:
+          ref.read(canStartGridAnimationProvider.notifier).updateValue(false);
           // If coming from the grid, hide immediately for responsiveness.
           // Otherwise, delay to prevent flicker when closing the ring.
           if (previous == WindowDisplayState.grid) {
@@ -164,12 +165,14 @@ class _MyAppState extends ConsumerState<MyApp> {
           await windowManager.setSize(targetDisplay.visibleSize ?? const Size(1280, 720));
           await windowManager.show();
           await windowManager.focus();
+          ref.read(canStartGridAnimationProvider.notifier).updateValue(true);
           break;
       }
     });
 
     final asyncConfig = ref.watch(configRepositoryProvider);
     final thumbnailHwnds = ref.watch(thumbnailGridHwndsProvider);
+    final canStartAnimation = ref.watch(canStartGridAnimationProvider);
 
     return MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -200,6 +203,7 @@ class _MyAppState extends ConsumerState<MyApp> {
                 onBackgroundTap: () {
                   ref.read(thumbnailGridHwndsProvider.notifier).hide();
                 },
+                canStartAnimation: canStartAnimation,
               ),
           ],
         ),

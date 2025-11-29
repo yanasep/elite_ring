@@ -90,3 +90,14 @@ final isUiVisibleProvider = Provider<bool>((ref) {
   final isThumbnailGridVisible = ref.watch(thumbnailGridHwndsProvider) != null;
   return isActionRingVisible || isThumbnailGridVisible;
 });
+
+class CanStartGridAnimationNotifier extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void updateValue(bool canStart) => state = canStart;
+}
+
+final canStartGridAnimationProvider =
+    NotifierProvider<CanStartGridAnimationNotifier, bool>(
+        CanStartGridAnimationNotifier.new);
