@@ -43,14 +43,14 @@ class CommandExecutorWindows implements CommandExecutor {
   void focusApp(int id) {
     int hwnd = id;
     bringWindowToFront(hwnd);
-    
+
     final mouseMonitorIndex = getMouseMonitorIndex();
     moveWindowToMonitor(hwnd, targetMonitorIndex: mouseMonitorIndex);
   }
 
   void _executeApp(CommandArg arg) async {
     if (!Platform.isWindows) throw Exception();
-    
+
     final mouseMonitorIndex = getMouseMonitorIndex();
 
     final targetClass = arg.get('class');
@@ -67,7 +67,7 @@ class CommandExecutorWindows implements CommandExecutor {
       for (final excludeExe in excludeExes) {
         if (p.basename(exePath.toLowerCase()) == p.basename(excludeExe.toLowerCase())) return false;
       }
-      
+
       return true;
     });
 
@@ -84,10 +84,15 @@ class CommandExecutorWindows implements CommandExecutor {
       debugPrint("Window not found. Running a new process.");
       final runTarget = arg.get('run_target');
       if (runTarget != null) {
-        final process = await Process.start(runTarget, []);
+        final process = await Process.start(
+          runTarget,
+          [],
+          workingDirectory: p.dirname(runTarget),
+          mode: ProcessStartMode.detached,
+        );
         final hwnd = await waitForProcessHwnd(process.pid);
         if (hwnd != 0) {
-            moveWindowToMonitor(hwnd, targetMonitorIndex: mouseMonitorIndex);
+          moveWindowToMonitor(hwnd, targetMonitorIndex: mouseMonitorIndex);
         }
       }
     }
