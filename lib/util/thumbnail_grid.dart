@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ffi';
 import 'package:elite_ring/util/win_thumbnail_utility.dart';
 import 'package:elite_ring/util/win_utility.dart';
@@ -145,12 +146,15 @@ class ThumbnailCard extends StatefulWidget {
   State<ThumbnailCard> createState() => _ThumbnailCardState();
 }
 
-class _ThumbnailCardState extends State<ThumbnailCard> {
+class _ThumbnailCardState extends State<ThumbnailCard> with SingleTickerProviderStateMixin {
   late final _NativeThumbnailHost _nativeHost;
   late final Pointer<RECT> _rec;
   final key = GlobalKey();
   bool _isCallbackScheduled = false;
   bool _isHovered = false;
+
+  late final AnimationController _animationController;
+  late final Animation<Offset> _slideAnimation;
 
   @override
   void initState() {
@@ -160,12 +164,33 @@ class _ThumbnailCardState extends State<ThumbnailCard> {
       sourceHwnd: widget.hwnd,
     );
     _nativeHost.register();
-
     _rec = calloc<RECT>();
+
+    _animationController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 100),
+    );
+
+    _slideAnimation = Tween<Offset>(
+      begin: const Offset(0, 0.2),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(
+      parent: _animationController,
+      curve: Curves.easeOut,
+    ));
+
+    _animationController.addListener(() {
+      if (mounted) {
+        updateThumbnail();
+      }
+    });
+
+    _animationController.forward();
   }
 
   @override
   void dispose() {
+    _animationController.dispose();
     _nativeHost.unregister();
     calloc.free(_rec);
     super.dispose();
@@ -175,77 +200,79 @@ class _ThumbnailCardState extends State<ThumbnailCard> {
   Widget build(BuildContext context) {
     final title = getWindowTitle(widget.hwnd);
 
-    return GestureDetector(
-      onTap: () => widget.onSelect(widget.hwnd),
-      child: MouseRegion(
-        onEnter: (_) => setState(() => _isHovered = true),
-        onExit: (_) => setState(() => _isHovered = false),
-        child: SizedBox(
-          width: widget.width,
-          child: Column(
-            children: [
-              Container(
-                height: 38,
-                padding: const EdgeInsets.only(left: 16),
-                decoration: BoxDecoration(
-                  color: const Color.fromARGB(60, 32, 32, 32).withAlpha(_isHovered ? 255 : 130),
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(10),
-                    topRight: Radius.circular(10),
+    return SlideTransition(
+      position: _slideAnimation,
+      child: GestureDetector(
+        onTap: () => widget.onSelect(widget.hwnd),
+        child: MouseRegion(
+          onEnter: (_) => setState(() => _isHovered = true),
+          onExit: (_) => setState(() => _isHovered = false),
+          child: SizedBox(
+            width: widget.width,
+            child: Column(
+              children: [
+                Container(
+                  height: 38,
+                  padding: const EdgeInsets.only(left: 16),
+                  decoration: BoxDecoration(
+                    color: const Color.fromARGB(60, 32, 32, 32).withAlpha(_isHovered ? 255 : 130),
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(10),
+                      topRight: Radius.circular(10),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          title,
+                          style: const TextStyle(inherit: false, color: Colors.white, fontSize: 14, fontWeight: FontWeight.normal),
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close, size: 18, color: Colors.white70),
+                        onPressed: () => widget.onClose(widget.hwnd),
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.transparent,
+                          hoverColor: Colors.redAccent,
+                          shape: const RoundedRectangleBorder(
+                            borderRadius: BorderRadius.only(topRight: Radius.circular(10)),
+                          ),
+                          padding: EdgeInsets.zero,
+                        ),
+                        splashRadius: 16,
+                      ),
+                    ],
                   ),
                 ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: const TextStyle(inherit: false, color: Colors.white, fontSize: 14, fontWeight: FontWeight.normal),
-                        overflow: TextOverflow.ellipsis,
-                        maxLines: 1,
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close, size: 18, color: Colors.white70),
-                      onPressed: () => widget.onClose(widget.hwnd),
-                      style: IconButton.styleFrom(
-                        backgroundColor: Colors.transparent,
-                        hoverColor: Colors.redAccent,
-                        shape: const RoundedRectangleBorder(
-                          borderRadius: BorderRadius.only(topRight: Radius.circular(10)),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    if (!_isCallbackScheduled) {
+                      _isCallbackScheduled = true;
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        updateThumbnail();
+                        _isCallbackScheduled = false;
+                      });
+                    }
+            
+                    return Container(
+                      key: key,
+                      height: widget.height,
+                      decoration: BoxDecoration(
+                        color: Colors.black.withAlpha(40),
+                        borderRadius: const BorderRadius.only(
+                          bottomLeft: Radius.circular(10),
+                          bottomRight: Radius.circular(10),
                         ),
-                        padding: EdgeInsets.zero,
-                      ),
-                      splashRadius: 16,
-                      // constraints: const BoxConstraints(),
-                    ),
-                  ],
+                        border: Border.all(color: Colors.white24),
+                      )
+                    );
+                  },
                 ),
-              ),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  if (!_isCallbackScheduled) {
-                    _isCallbackScheduled = true;
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      updateThumbnail();
-                      _isCallbackScheduled = false;
-                    });
-                  }
-          
-                  return Container(
-                    key: key,
-                    height: widget.height,
-                    decoration: BoxDecoration(
-                      color: Colors.black.withAlpha(40),
-                      borderRadius: const BorderRadius.only(
-                        bottomLeft: Radius.circular(10),
-                        bottomRight: Radius.circular(10),
-                      ),
-                      border: Border.all(color: Colors.white24),
-                    )
-                  );
-                },
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
