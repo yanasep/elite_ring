@@ -1,4 +1,3 @@
-
 import 'dart:io';
 
 import 'package:elite_ring/data/providers.dart';
@@ -21,7 +20,7 @@ void main() async {
 
   await windowManager.ensureInitialized();
   WindowOptions windowOptions = const WindowOptions(
-    skipTaskbar: true, 
+    skipTaskbar: true,
     size: windowSize,
     backgroundColor: Colors.transparent,
     titleBarStyle: TitleBarStyle.hidden,
@@ -31,10 +30,12 @@ void main() async {
   await windowManager.waitUntilReadyToShow(windowOptions);
   await windowManager.setHasShadow(false);
   await windowManager.setAsFrameless();
+  await windowManager.setIgnoreMouseEvents(true);
+  await windowManager.hide();
 
   // for hot reload
   globalHotKeyManager.unregisterAll();
-  
+
   // initialize toast with you aumId, displayName and iconPath
   WinToast.instance().initialize(
     aumId: 'com.yanasep.EliteRing',
@@ -47,7 +48,6 @@ void main() async {
 
   // await Future.delayed(Duration(milliseconds: 100));
   // await windowManager.hide();
-
 
   // final hwnd = await windowManager.getId();
   // final rect = getMonitorRect(hwnd);
@@ -66,7 +66,7 @@ void main() async {
 
 class MyApp extends ConsumerStatefulWidget {
   const MyApp({super.key});
-  
+
   @override
   ConsumerState<ConsumerStatefulWidget> createState() {
     return _MyAppState();
@@ -74,7 +74,6 @@ class MyApp extends ConsumerStatefulWidget {
 }
 
 class _MyAppState extends ConsumerState<MyApp> {
-
   int? _mainAppHwnd;
 
   @override
@@ -94,7 +93,7 @@ class _MyAppState extends ConsumerState<MyApp> {
   }
 
   void _initHotKey() {
-    final hotKey = [ VK_XBUTTON2 ];
+    final hotKey = [VK_XBUTTON2];
     globalHotKeyManager.registerHotKey(hotKey, (event) {
       if (event == ComboEventType.down) {
         ref.read(isShowInputNotifierProvider.notifier).updateValue(true);
@@ -107,9 +106,13 @@ class _MyAppState extends ConsumerState<MyApp> {
   @override
   Widget build(BuildContext context) {
     // --- Window State Machine Listener ---
-    ref.listen<WindowDisplayState>(windowDisplayStateProvider, (previous, next) async {
+    ref.listen<WindowDisplayState>(windowDisplayStateProvider, (
+      previous,
+      next,
+    ) async {
       switch (next) {
         case WindowDisplayState.hidden:
+          await windowManager.setIgnoreMouseEvents(true);
           ref.read(canStartGridAnimationProvider.notifier).updateValue(false);
           // If coming from the grid, hide immediately for responsiveness.
           // Otherwise, delay to prevent flicker when closing the ring.
@@ -117,7 +120,8 @@ class _MyAppState extends ConsumerState<MyApp> {
             windowManager.hide();
           } else {
             Future.delayed(const Duration(milliseconds: 100), () {
-              if (ref.read(windowDisplayStateProvider) == WindowDisplayState.hidden) {
+              if (ref.read(windowDisplayStateProvider) ==
+                  WindowDisplayState.hidden) {
                 windowManager.hide();
               }
             });
@@ -128,15 +132,17 @@ class _MyAppState extends ConsumerState<MyApp> {
           const ringSize = Size(500, 500);
           final cursorPoint = await screenRetriever.getCursorScreenPoint();
           final position = Offset(
-              cursorPoint.dx - ringSize.width / 2,
-              cursorPoint.dy - ringSize.height / 2);
+            cursorPoint.dx - ringSize.width / 2,
+            cursorPoint.dy - ringSize.height / 2,
+          );
 
           if (await windowManager.isMaximized()) {
-              await windowManager.unmaximize();
+            await windowManager.unmaximize();
           }
           await windowManager.setSize(ringSize);
           await windowManager.setPosition(position);
           await windowManager.show();
+          await windowManager.setIgnoreMouseEvents(false);
           await windowManager.focus();
           break;
 
@@ -161,8 +167,12 @@ class _MyAppState extends ConsumerState<MyApp> {
           if (await windowManager.isMaximized()) {
             await windowManager.unmaximize();
           }
-          await windowManager.setPosition(targetDisplay.visiblePosition ?? Offset.zero);
-          await windowManager.setSize(targetDisplay.visibleSize ?? const Size(1280, 720));
+          await windowManager.setPosition(
+            targetDisplay.visiblePosition ?? Offset.zero,
+          );
+          await windowManager.setSize(
+            targetDisplay.visibleSize ?? const Size(1280, 720),
+          );
           await windowManager.show();
           await windowManager.focus();
           ref.read(canStartGridAnimationProvider.notifier).updateValue(true);
@@ -184,9 +194,12 @@ class _MyAppState extends ConsumerState<MyApp> {
             asyncConfig.when(
               loading: () => const _LoadingWidget(),
               error: (err, stack) => Container(
-                  color: Colors.white,
-                  child: Text(err.toString(),
-                      style: const TextStyle(fontSize: 14))),
+                color: Colors.white,
+                child: Text(
+                  err.toString(),
+                  style: const TextStyle(fontSize: 14),
+                ),
+              ),
               data: (config) =>
                   ActionRing(viewModel: ActionRingViewModel(config: config)),
             ),
@@ -214,7 +227,9 @@ class _MyAppState extends ConsumerState<MyApp> {
   Future<void> _initTray() async {
     final SystemTray systemTray = SystemTray();
 
-    final iconPath = Platform.isWindows ? 'assets/app_icon.ico' : 'assets/app_icon.png';
+    final iconPath = Platform.isWindows
+        ? 'assets/app_icon.ico'
+        : 'assets/app_icon.png';
 
     await systemTray.initSystemTray(
       title: "",
