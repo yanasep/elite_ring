@@ -240,7 +240,7 @@ void bringWindowToFront(int hwnd) {
   if (IsIconic(hwnd) != 0) ShowWindow(hwnd, SW_RESTORE);
   ShowWindow(hwnd, SW_SHOW);
   SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
-  SetForegroundWindow(hwnd);
+  // SetForegroundWindow(hwnd);
   SetFocus(hwnd);
   SetActiveWindow(hwnd);
 
