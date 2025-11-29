@@ -233,6 +233,14 @@ class _ThumbnailCardState extends State<ThumbnailCard> with SingleTickerProvider
         updateThumbnail();
       }
     });
+
+    _animationController.addStatusListener((status) {
+      if (status == AnimationStatus.completed && mounted) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) updateThumbnail();
+        });
+      }
+    });
   }
 
   void startAnimation(Offset begin) {
