@@ -26,11 +26,29 @@ class ThumbnailGrid extends StatefulWidget {
 
 class _ThumbnailGridState extends State<ThumbnailGrid> {
   late List<int> _hwndList;
+  late final ScrollController _scrollController;
+  late final List<GlobalKey<_ThumbnailCardState>> _cardKeys;
 
   @override
   void initState() {
     super.initState();
     _hwndList = List.from(widget.hwndList);
+    _cardKeys = List.generate(_hwndList.length, (_) => GlobalKey<_ThumbnailCardState>());
+    _scrollController = ScrollController();
+    _scrollController.addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    for (final key in _cardKeys) {
+      key.currentState?.updateThumbnail();
+    }
   }
 
   @override
@@ -58,6 +76,7 @@ class _ThumbnailGridState extends State<ThumbnailGrid> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             return SingleChildScrollView(
+              controller: _scrollController,
               padding: const EdgeInsets.all(8),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
@@ -74,13 +93,18 @@ class _ThumbnailGridState extends State<ThumbnailGrid> {
                       final sourceRect = getWinRect(hwnd);
                       final scale = itemHeight / sourceRect.height;
                       return ThumbnailCard(
+                        key: _cardKeys[i],
                         hwnd: hwnd,
                         destinationHwnd: widget.destinationHwnd,
                         onSelect: widget.onSelect,
                         onClose: (closedHwnd) {
                           closeWindow(closedHwnd);
                           setState(() {
-                            _hwndList.remove(closedHwnd);
+                            final index = _hwndList.indexOf(closedHwnd);
+                            if (index != -1) {
+                              _hwndList.removeAt(index);
+                              _cardKeys.removeAt(index);
+                            }
                           });
                         },
                         width: sourceRect.width * scale,
@@ -202,7 +226,7 @@ class _ThumbnailCardState extends State<ThumbnailCard> {
                   if (!_isCallbackScheduled) {
                     _isCallbackScheduled = true;
                     WidgetsBinding.instance.addPostFrameCallback((_) {
-                      _updateThumbnail();
+                      updateThumbnail();
                       _isCallbackScheduled = false;
                     });
                   }
@@ -228,7 +252,7 @@ class _ThumbnailCardState extends State<ThumbnailCard> {
     );
   }
 
-  void _updateThumbnail() {
+  void updateThumbnail() {
     if (!mounted || key.currentContext == null) return;
 
     final context = key.currentContext!;
