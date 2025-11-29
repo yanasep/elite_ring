@@ -1,4 +1,5 @@
 
+import 'dart:async';
 import 'dart:ffi';
 import 'package:elite_ring/util/win_thumbnail_utility.dart';
 import 'package:elite_ring/util/win_utility.dart';
@@ -33,6 +34,7 @@ class _ThumbnailGridState extends State<ThumbnailGrid> {
   late final ScrollController _scrollController;
   late final List<GlobalKey<_ThumbnailCardState>> _cardKeys;
   bool _animationStarted = false;
+  Timer? _windowCheckTimer;
 
   @override
   void initState() {
@@ -41,6 +43,11 @@ class _ThumbnailGridState extends State<ThumbnailGrid> {
     _cardKeys = List.generate(_hwndList.length, (_) => GlobalKey<_ThumbnailCardState>());
     _scrollController = ScrollController();
     _scrollController.addListener(_onScroll);
+
+    // Start periodic window existence check
+    _windowCheckTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      _checkWindowExistence();
+    });
 
     if (widget.canStartAnimation) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _startCardAnimations());
@@ -88,9 +95,33 @@ class _ThumbnailGridState extends State<ThumbnailGrid> {
 
   @override
   void dispose() {
+    _windowCheckTimer?.cancel();
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _checkWindowExistence() {
+    if (!mounted) return;
+
+    final closedWindows = <int>[];
+    for (final hwnd in _hwndList) {
+      if (IsWindow(hwnd) == FALSE) {
+        closedWindows.add(hwnd);
+      }
+    }
+
+    if (closedWindows.isNotEmpty) {
+      setState(() {
+        for (final hwnd in closedWindows) {
+          final index = _hwndList.indexOf(hwnd);
+          if (index != -1) {
+            _hwndList.removeAt(index);
+            _cardKeys.removeAt(index);
+          }
+        }
+      });
+    }
   }
 
   void _onScroll() {
