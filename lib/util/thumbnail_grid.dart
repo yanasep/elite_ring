@@ -70,7 +70,7 @@ class _ThumbnailGridState extends State<ThumbnailGrid> {
 
       final renderBox = cardContext.findRenderObject() as RenderBox;
       final cardSize = renderBox.size;
-      final cardPosition = renderBox.localToGlobal(Offset.zero);
+      final cardPosition = renderBox.localToGlobal(Offset.zero) + Offset(0, 200); // 1列の場合に向きが被らないように少しずらす
       final cardCenter = Offset(cardPosition.dx + cardSize.width / 2, cardPosition.dy + cardSize.height / 2);
       
       final vector = cardCenter - screenCenter;
@@ -154,15 +154,22 @@ class _ThumbnailGridState extends State<ThumbnailGrid> {
                         hwnd: hwnd,
                         destinationHwnd: widget.destinationHwnd,
                         onSelect: widget.onSelect,
-                        onClose: (closedHwnd) {
+                        onClose: (closedHwnd) async {
                           closeWindow(closedHwnd);
-                          setState(() {
-                            final index = _hwndList.indexOf(closedHwnd);
-                            if (index != -1) {
-                              _hwndList.removeAt(index);
-                              _cardKeys.removeAt(index);
+                          // Wait for window to close
+                          await Future.delayed(const Duration(milliseconds: 200));
+                          // Check if window is actually closed
+                          if (IsWindow(closedHwnd) == FALSE) {
+                            if (mounted) {
+                              setState(() {
+                                final index = _hwndList.indexOf(closedHwnd);
+                                if (index != -1) {
+                                  _hwndList.removeAt(index);
+                                  _cardKeys.removeAt(index);
+                                }
+                              });
                             }
-                          });
+                          }
                         },
                         width: sourceRect.width * scale,
                         height: itemHeight.toDouble(),
