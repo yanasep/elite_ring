@@ -1,4 +1,3 @@
-
 import 'dart:ffi';
 
 import 'package:elite_ring/util/rect_int.dart';
@@ -51,7 +50,7 @@ int _enumWindowProc(int hwnd, int lParam) {
   if (IsWindowVisible(hwnd) == FALSE) {
     return TRUE;
   }
-    // 3. スタイルチェック
+  // 3. スタイルチェック
   // final style = GetWindowLongPtr(hwnd, GWL_STYLE);
   final exStyle = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
 
@@ -64,7 +63,7 @@ int _enumWindowProc(int hwnd, int lParam) {
   if (GetWindowTextLength(hwnd) == 0) {
     return TRUE;
   }
-    // 自分自身のプロセスを除外
+  // 自分自身のプロセスを除外
   final currentPid = GetCurrentProcessId();
   final hwndPidPtr = calloc<Uint32>();
   GetWindowThreadProcessId(hwnd, hwndPidPtr);
@@ -72,6 +71,18 @@ int _enumWindowProc(int hwnd, int lParam) {
   calloc.free(hwndPidPtr);
 
   if (hwndPid == currentPid) return TRUE;
+
+  final pvAttribute = calloc<Int32>();
+  final cbAttribute = sizeOf<Int32>();
+
+  final hr = DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, pvAttribute, cbAttribute);
+  final isCloaked = (hr == S_OK) && (pvAttribute.value != 0);
+
+  free(pvAttribute);
+
+  if (isCloaked) {
+    return TRUE;
+  }
 
   if (_EnumWindowsStore.filter(hwnd)) {
     _EnumWindowsStore.hwndList.add(hwnd);
@@ -158,11 +169,11 @@ String getExePathFromHwnd(int hwnd) {
 }
 
 String getWindowTitle(int hwnd) {
-    final titleBuffer = wsalloc(MAX_PATH);
-    GetWindowText(hwnd, titleBuffer, 256);
-    final title = titleBuffer.toDartString();
-    free(titleBuffer);
-    return title;
+  final titleBuffer = wsalloc(MAX_PATH);
+  GetWindowText(hwnd, titleBuffer, 256);
+  final title = titleBuffer.toDartString();
+  free(titleBuffer);
+  return title;
 }
 
 /// デフォルトブラウザのexe名を取得
@@ -180,8 +191,7 @@ String getDefaultBrowserExePath() {
 
     exePath = exePath?.split('"')[1];
     return exePath!;
-  }
-  catch (e) {
+  } catch (e) {
     debugPrint('Failed to get default browser: $e');
     return '';
   }
@@ -196,8 +206,10 @@ int findWindowForPid(int targetPid) {
   _pidFoundHwnd = 0;
   _pidTargetPid = targetPid;
 
-  final callbackPtr =
-      Pointer.fromFunction<WNDENUMPROC>(_enumWindowsProc, FALSE);
+  final callbackPtr = Pointer.fromFunction<WNDENUMPROC>(
+    _enumWindowsProc,
+    FALSE,
+  );
   EnumWindows(callbackPtr, 0);
 
   return _pidFoundHwnd;
@@ -248,9 +260,14 @@ void maximizeWithoutAnimation(int hwnd) {
 }
 
 RectInt getWinRect(int hwnd) {
-  final rectPtr = calloc<RECT>(); 
+  final rectPtr = calloc<RECT>();
   GetWindowRect(hwnd, rectPtr);
-  final result = RectInt(rectPtr.ref.left, rectPtr.ref.top, rectPtr.ref.right, rectPtr.ref.bottom);
+  final result = RectInt(
+    rectPtr.ref.left,
+    rectPtr.ref.top,
+    rectPtr.ref.right,
+    rectPtr.ref.bottom,
+  );
   calloc.free(rectPtr);
   return result;
 }
