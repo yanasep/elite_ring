@@ -4,6 +4,7 @@ import 'package:elite_ring/util/win_thumbnail_utility.dart';
 import 'package:elite_ring/util/win_utility.dart';
 import 'package:flutter/material.dart';
 import 'package:ffi/ffi.dart';
+import 'package:flutter/services.dart';
 import 'package:win32/win32.dart';
 
 /// メイン：複数サムネイルをグリッド表示
@@ -116,8 +117,17 @@ class _ThumbnailGridState extends State<ThumbnailGrid> {
       );
     }
 
-    return GestureDetector(
-      onTap: widget.onBackgroundTap,
+    return Focus(
+      autofocus: true,
+      onKeyEvent: (node, event) {
+        if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.escape) {
+          widget.onBackgroundTap?.call();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: GestureDetector(
+        onTap: widget.onBackgroundTap,
       child: Container( // Add Container here for background
         color: Colors.black.withAlpha(178), // Semi-transparent black background
         child: LayoutBuilder(
@@ -164,6 +174,7 @@ class _ThumbnailGridState extends State<ThumbnailGrid> {
             );
           },
         ),
+      ),
       ),
     );
   }
