@@ -87,7 +87,7 @@ class CommandExecutorWindows implements CommandExecutor {
         final process = await Process.start(
           runTarget,
           [],
-          workingDirectory: p.dirname(runTarget),
+          // workingDirectory: p.dirname(runTarget),
           mode: ProcessStartMode.detached,
         );
         final hwnd = await waitForProcessHwnd(process.pid);
