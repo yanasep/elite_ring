@@ -263,7 +263,7 @@ class _ThumbnailCardState extends State<ThumbnailCard> with SingleTickerProvider
 
     _animationController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 100),
+      duration: const Duration(milliseconds: 50),
     );
 
     _animationController.addListener(() {
