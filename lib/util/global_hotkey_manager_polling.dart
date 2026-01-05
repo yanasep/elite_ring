@@ -7,7 +7,8 @@ typedef ComboCallback = void Function(ComboEventType event);
 
 final globalHotKeyManagerPolling = GlobalHotKeyManagerPolling();
 
-// Polling方式でのホットキー検知。動作が軽い。
+// Polling方式でのホットキー検知。
+// 動作が軽いが、ホットキーの消化(他アプリに送信されないようにする)ができない。
 class GlobalHotKeyManagerPolling {
   static final GlobalHotKeyManagerPolling _instance = GlobalHotKeyManagerPolling._();
   factory GlobalHotKeyManagerPolling() => _instance;
