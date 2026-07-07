@@ -1,4 +1,5 @@
 import 'package:elite_ring/data/command_executor.dart';
+import 'package:elite_ring/data/settings.dart';
 import 'package:elite_ring/platform/window_candidate.dart';
 import 'package:flutter/widgets.dart';
 
@@ -21,6 +22,8 @@ abstract interface class AppPlatformServices {
   Future<Object> getWindowSelectorDestinationId();
 
   int getSecondaryActionButtonState();
+
+  ModifierKey? getActiveModifierKey(List<ModifierKey> modifierKeys);
 
   Future<bool> isOverlayWindowVisible();
 

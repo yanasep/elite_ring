@@ -1,5 +1,5 @@
 class RingConfig {
-  final List<ActionConfig> actions;
+  final List<ActionLayerConfig> layers;
   final CommandConfig? secondaryButtonCommand;
   final double radius;
   final double innerRadius;
@@ -7,7 +7,7 @@ class RingConfig {
   final double iconSize;
 
   RingConfig({
-    required this.actions,
+    required this.layers,
     this.secondaryButtonCommand,
     double? radius,
     double? innerRadius,
@@ -17,6 +17,87 @@ class RingConfig {
        innerRadius = innerRadius ?? 10,
        outerRadius = outerRadius ?? 10,
        iconSize = iconSize ?? 56;
+
+  List<ActionConfig> get actions => actionsForModifier(null);
+
+  List<ModifierKey> get modifierKeys {
+    return [
+      for (final layer in layers)
+        if (layer.modifierKey != null) layer.modifierKey!,
+    ];
+  }
+
+  List<ActionConfig> actionsForModifier(ModifierKey? modifierKey) {
+    final matchingLayer = _findLayer(modifierKey);
+    if (matchingLayer != null) {
+      return matchingLayer.actions;
+    }
+
+    return _findLayer(null)?.actions ?? const [];
+  }
+
+  ActionLayerConfig? _findLayer(ModifierKey? modifierKey) {
+    for (final layer in layers) {
+      if (layer.modifierKey == modifierKey) {
+        return layer;
+      }
+    }
+    return null;
+  }
+}
+
+class ActionLayerConfig {
+  final ModifierKey? modifierKey;
+  final List<ActionConfig> actions;
+
+  const ActionLayerConfig({required this.modifierKey, required this.actions});
+
+  factory ActionLayerConfig.fromJson(Map<String, dynamic> json) {
+    final actions = json['actions'] as List<dynamic>? ?? const [];
+    return ActionLayerConfig(
+      modifierKey: ModifierKey.fromJson(json['modifierKey']),
+      actions: actions
+          .whereType<Map<String, dynamic>>()
+          .map(ActionConfig.fromJson)
+          .toList(),
+    );
+  }
+}
+
+enum ModifierKey {
+  alt,
+  control,
+  shift,
+  meta;
+
+  static ModifierKey? fromJson(Object? value) {
+    if (value == null) return null;
+
+    final normalized = value.toString().trim().toLowerCase();
+    switch (normalized) {
+      case '':
+      case 'default':
+      case 'none':
+      case 'null':
+        return null;
+      case 'alt':
+      case 'option':
+        return ModifierKey.alt;
+      case 'ctrl':
+      case 'control':
+        return ModifierKey.control;
+      case 'shift':
+        return ModifierKey.shift;
+      case 'cmd':
+      case 'command':
+      case 'meta':
+      case 'win':
+      case 'windows':
+        return ModifierKey.meta;
+      default:
+        throw FormatException('Unknown modifier key: $value');
+    }
+  }
 }
 
 class ActionConfig {
@@ -31,6 +112,17 @@ class ActionConfig {
     required this.command,
     required this.isColorIcon,
   });
+
+  factory ActionConfig.fromJson(Map<String, dynamic> json) {
+    return ActionConfig(
+      iconCodeOrPath: json['icon'] as String? ?? '',
+      label: json['label'] as String? ?? '',
+      command: CommandConfig.fromJson(
+        json['command'] as Map<String, dynamic>? ?? const {},
+      ),
+      isColorIcon: json['isColorIcon'] as bool? ?? false,
+    );
+  }
 }
 
 sealed class CommandConfig {

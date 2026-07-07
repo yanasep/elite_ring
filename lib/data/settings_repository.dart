@@ -26,22 +26,16 @@ class ConfigRepository extends AsyncNotifier<RingConfig> {
     if (await file.exists()) {
       final jsonStr = await file.readAsString();
       final data = jsonDecode(jsonStr) as Map<String, dynamic>;
-      final actionsList = data['actions'] as List<dynamic>? ?? [];
-      final actions = actionsList.whereType<Map<String, dynamic>>().map((a) {
-        return ActionConfig(
-          iconCodeOrPath: a['icon'] as String? ?? '',
-          label: a['label'] as String? ?? '',
-          command: CommandConfig.fromJson(
-            a['command'] as Map<String, dynamic>? ?? const {},
-          ),
-          isColorIcon: a['isColorIcon'] as bool? ?? false,
-        );
-      }).toList();
+      final layerList = data['layers'] as List<dynamic>? ?? [];
+      final layers = layerList
+          .whereType<Map<String, dynamic>>()
+          .map(ActionLayerConfig.fromJson)
+          .toList();
 
       final secondaryButtonCommand = data['secondaryButtonCommand'];
 
       return RingConfig(
-        actions: actions,
+        layers: layers,
         secondaryButtonCommand: secondaryButtonCommand is Map<String, dynamic>
             ? CommandConfig.fromJson(secondaryButtonCommand)
             : null,
@@ -52,7 +46,7 @@ class ConfigRepository extends AsyncNotifier<RingConfig> {
       );
     }
 
-    return RingConfig(actions: []);
+    return RingConfig(layers: []);
   }
 }
 

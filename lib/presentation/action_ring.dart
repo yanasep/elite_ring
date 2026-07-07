@@ -33,6 +33,7 @@ class _ActionRingState extends ConsumerState<ActionRing>
   ShowingState _showingState = ShowingState.notInitialized;
   Timer? _cursorPollTimer;
   int _secondaryKeyState = 0;
+  ModifierKey? _activeModifierKey;
 
   @override
   void initState() {
@@ -59,6 +60,7 @@ class _ActionRingState extends ConsumerState<ActionRing>
   @override
   Widget build(BuildContext context) {
     var config = widget.viewModel.config;
+    final actions = config.actionsForModifier(_activeModifierKey);
     ref.listen(isShowInputNotifierProvider, (_, isShow) {
       _onChangeShowHideInput(isShow);
     });
@@ -86,17 +88,17 @@ class _ActionRingState extends ConsumerState<ActionRing>
                 alignment: Alignment.center,
                 children: <Widget>[
                   // アクションボタン
-                  for (int i = 0; i < config.actions.length; i++)
+                  for (int i = 0; i < actions.length; i++)
                     ActionButton(
                       viewModel: ActionButtonViewModel(
                         index: i,
                         offset: _calcOffset(
                           config.radius * opacity,
                           i,
-                          config.actions.length,
+                          actions.length,
                         ),
-                        iconCodeOrPath: config.actions[i].iconCodeOrPath,
-                        isColorIcon: config.actions[i].isColorIcon,
+                        iconCodeOrPath: actions[i].iconCodeOrPath,
+                        isColorIcon: actions[i].isColorIcon,
                         size: config.iconSize,
                       ),
                     ),
@@ -164,6 +166,7 @@ class _ActionRingState extends ConsumerState<ActionRing>
     _secondaryKeyState = ref
         .read(appPlatformServicesProvider)
         .getSecondaryActionButtonState();
+    _updateActiveModifierKey(_readActiveModifierKey(), force: true);
 
     // Hide ThumbnailGrid if it's open
     ref.read(windowSelectorWindowsProvider.notifier).hide();
@@ -196,9 +199,12 @@ class _ActionRingState extends ConsumerState<ActionRing>
 
   Future<bool> _executeSelected() async {
     int? index = ref.read(hoveredButtonIndexProvider);
-    if (index != null) {
+    final actions = widget.viewModel.config.actionsForModifier(
+      _activeModifierKey,
+    );
+    if (index != null && index < actions.length) {
       ref.read(executedButtonIndexProvider.notifier).updateIndex(index);
-      _executeCommand(widget.viewModel.config.actions[index]);
+      _executeCommand(actions[index]);
       return true;
     }
     return false;
@@ -238,6 +244,7 @@ class _ActionRingState extends ConsumerState<ActionRing>
     ref.read(executedButtonIndexProvider.notifier).updateIndex(null);
     ref.read(hoveredButtonIndexProvider.notifier).updateIndex(null);
     _showingState = ShowingState.hidden;
+    _updateActiveModifierKey(null, force: true);
     ref.read(actionRingVisibleProvider.notifier).hide();
   }
 
@@ -265,6 +272,7 @@ class _ActionRingState extends ConsumerState<ActionRing>
           .execute(widget.viewModel.config.secondaryButtonCommand!);
       return;
     }
+    _syncActiveModifierKey();
 
     try {
       final localPosition = await ref
@@ -272,6 +280,7 @@ class _ActionRingState extends ConsumerState<ActionRing>
           .getCursorPositionInOverlayWindow();
 
       final config = widget.viewModel.config;
+      final actions = config.actionsForModifier(_activeModifierKey);
       final delta = localPosition - _center;
       int? index;
 
@@ -281,12 +290,10 @@ class _ActionRingState extends ConsumerState<ActionRing>
           config.outerRadius * config.outerRadius) {
         index = null;
         _hide();
+      } else if (actions.isEmpty) {
+        index = null;
       } else {
-        index = _calcIndexFromPos(
-          config.actions.length,
-          _center,
-          localPosition,
-        );
+        index = _calcIndexFromPos(actions.length, _center, localPosition);
       }
 
       if (ref.read(hoveredButtonIndexProvider) != index) {
@@ -296,6 +303,33 @@ class _ActionRingState extends ConsumerState<ActionRing>
       // エラー処理（例: ウィンドウが閉じられた後など）
       _cursorPollTimer?.cancel();
     }
+  }
+
+  ModifierKey? _readActiveModifierKey() {
+    return ref
+        .read(appPlatformServicesProvider)
+        .getActiveModifierKey(widget.viewModel.config.modifierKeys);
+  }
+
+  void _syncActiveModifierKey() {
+    _updateActiveModifierKey(_readActiveModifierKey());
+  }
+
+  void _updateActiveModifierKey(
+    ModifierKey? modifierKey, {
+    bool force = false,
+  }) {
+    if (!force && modifierKey == _activeModifierKey) return;
+
+    if (mounted) {
+      setState(() {
+        _activeModifierKey = modifierKey;
+      });
+    } else {
+      _activeModifierKey = modifierKey;
+    }
+    ref.read(hoveredButtonIndexProvider.notifier).updateIndex(null);
+    ref.read(executedButtonIndexProvider.notifier).updateIndex(null);
   }
 
   Offset _calcOffset(double radius, int index, int count) {

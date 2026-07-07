@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:elite_ring/data/command_executor.dart';
 import 'package:elite_ring/data/command_executor_win.dart';
+import 'package:elite_ring/data/settings.dart';
 import 'package:elite_ring/platform/app_platform_services.dart';
 import 'package:elite_ring/platform/window_candidate.dart';
 import 'package:elite_ring/platform/windows/windows_thumbnail_grid.dart';
@@ -78,6 +79,30 @@ final class WindowsPlatformServices implements AppPlatformServices {
   @override
   int getSecondaryActionButtonState() {
     return GetKeyState(VK_RBUTTON);
+  }
+
+  @override
+  ModifierKey? getActiveModifierKey(List<ModifierKey> modifierKeys) {
+    for (final modifierKey in modifierKeys) {
+      if (_isModifierPressed(modifierKey)) {
+        return modifierKey;
+      }
+    }
+    return null;
+  }
+
+  bool _isModifierPressed(ModifierKey modifierKey) {
+    return switch (modifierKey) {
+      ModifierKey.alt => _isVirtualKeyPressed(VK_MENU),
+      ModifierKey.control => _isVirtualKeyPressed(VK_CONTROL),
+      ModifierKey.shift => _isVirtualKeyPressed(VK_SHIFT),
+      ModifierKey.meta =>
+        _isVirtualKeyPressed(VK_LWIN) || _isVirtualKeyPressed(VK_RWIN),
+    };
+  }
+
+  bool _isVirtualKeyPressed(int virtualKey) {
+    return (GetAsyncKeyState(virtualKey) & 0x8000) != 0;
   }
 
   @override
