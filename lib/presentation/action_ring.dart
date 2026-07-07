@@ -246,7 +246,7 @@ class _ActionRingState extends ConsumerState<ActionRing>
 
   void _executeCommand(ActionConfig action) {
     final executor = ref.read(commandExecutorProvider);
-    executor.execute(action.args);
+    executor.execute(action.command);
   }
 
   void _pollCursorPosition() async {
@@ -262,10 +262,10 @@ class _ActionRingState extends ConsumerState<ActionRing>
         .getSecondaryActionButtonState();
     final secondaryKeyPressed = _secondaryKeyState != prevSecondaryState;
     if (secondaryKeyPressed &&
-        widget.viewModel.config.seconaryButtonCommand != null) {
+        widget.viewModel.config.secondaryButtonCommand != null) {
       ref
           .read(commandExecutorProvider)
-          .execute(widget.viewModel.config.seconaryButtonCommand!);
+          .execute(widget.viewModel.config.secondaryButtonCommand!);
       return;
     }
 

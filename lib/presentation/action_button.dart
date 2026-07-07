@@ -20,27 +20,62 @@ class ActionButtonViewModel {
   });
 }
 
-class ActionButton extends ConsumerWidget {
+class ActionButton extends ConsumerStatefulWidget {
   final ActionButtonViewModel viewModel;
 
   const ActionButton({super.key, required this.viewModel});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ActionButton> createState() => _ActionButtonState();
+}
+
+class _ActionButtonState extends ConsumerState<ActionButton> {
+  Future<bool>? _fileExistsFuture;
+  String? _fileIconPath;
+
+  @override
+  void initState() {
+    super.initState();
+    _updateFileIconFuture();
+  }
+
+  @override
+  void didUpdateWidget(covariant ActionButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.viewModel.iconCodeOrPath != widget.viewModel.iconCodeOrPath) {
+      _updateFileIconFuture();
+    }
+  }
+
+  void _updateFileIconFuture() {
+    final iconCodeOrPath = widget.viewModel.iconCodeOrPath;
+    final isMaterialIcon = int.tryParse(iconCodeOrPath) != null;
+    if (iconCodeOrPath.isEmpty || isMaterialIcon) {
+      _fileIconPath = null;
+      _fileExistsFuture = null;
+      return;
+    }
+
+    _fileIconPath = iconCodeOrPath;
+    _fileExistsFuture = File(iconCodeOrPath).exists();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final executedIndex = ref.watch(executedButtonIndexProvider);
     final hoveredIndex = ref.watch(hoveredButtonIndexProvider);
-    final isHovered = hoveredIndex == viewModel.index;
-    final isSelfExecuted = executedIndex == viewModel.index;
+    final isHovered = hoveredIndex == widget.viewModel.index;
+    final isSelfExecuted = executedIndex == widget.viewModel.index;
     final isOtherExecuted = executedIndex != null && !isSelfExecuted;
 
-    final baseSize = viewModel.size;
+    final baseSize = widget.viewModel.size;
     final size = isHovered || isSelfExecuted ? baseSize * 1.25 : baseSize;
     final color = isHovered || isSelfExecuted
         ? Colors.blueAccent.withAlpha(230)
         : Colors.black.withAlpha(200);
 
     return Transform.translate(
-      offset: viewModel.offset,
+      offset: widget.viewModel.offset,
       child: AnimatedScale(
         scale: isSelfExecuted ? 1.5 : 1.0,
         duration: const Duration(milliseconds: 250),
@@ -69,9 +104,9 @@ class ActionButton extends ConsumerWidget {
               ],
             ),
             child: _createIconWidget(
-              viewModel.iconCodeOrPath,
+              widget.viewModel.iconCodeOrPath,
               size,
-              viewModel.isColorIcon,
+              widget.viewModel.isColorIcon,
             ),
           ),
         ),
@@ -100,21 +135,28 @@ class ActionButton extends ConsumerWidget {
       );
     }
 
-    if (iconCodeOrPath.isNotEmpty) {
-      final file = File(iconCodeOrPath);
-      if (file.existsSync()) {
-        if (isColor) {
-          return Padding(
-            padding: const EdgeInsets.all(12),
-            child: Image.file(file, fit: BoxFit.contain),
-          );
-        } else {
+    if (_fileExistsFuture != null && _fileIconPath == iconCodeOrPath) {
+      return FutureBuilder<bool>(
+        future: _fileExistsFuture,
+        builder: (context, snapshot) {
+          if (snapshot.data != true) {
+            return Icon(Icons.error, color: color, size: size);
+          }
+
+          final file = File(iconCodeOrPath);
+          if (isColor) {
+            return Padding(
+              padding: const EdgeInsets.all(12),
+              child: Image.file(file, fit: BoxFit.contain),
+            );
+          }
+
           return Padding(
             padding: const EdgeInsets.all(10),
             child: ImageIcon(FileImage(file), color: color),
           );
-        }
-      }
+        },
+      );
     }
 
     return Icon(Icons.error, color: color, size: size);

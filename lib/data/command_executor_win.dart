@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:elite_ring/data/command_arg.dart';
 import 'package:elite_ring/data/command_executor.dart';
 import 'package:elite_ring/data/settings.dart';
 import 'package:elite_ring/platform/app_platform_services.dart';
@@ -18,32 +17,17 @@ class CommandExecutorWindows implements CommandExecutor {
     : _selectWindows = selectWindows;
 
   @override
-  Future<void> execute(Map<String, dynamic> args) async {
+  Future<void> execute(CommandConfig command) async {
     try {
-      final arg = CommandArg(args);
-      arg.addProcessor(
-        (x) => x.replaceAll(
-          CommandArgKeyword.defaultBrowserExe,
-          getDefaultBrowserExePath(),
-        ),
-      );
-      arg.addProcessor(
-        (x) => x.replaceAll(
-          CommandArgKeyword.homeDir,
-          Platform.environment['USERPROFILE'] ?? '',
-        ),
-      );
-
-      final type = arg.get('type');
-      switch (type) {
-        case 'app':
-          await _executeApp(arg);
+      switch (command) {
+        case AppCommandConfig():
+          await _executeApp(_prepareCommand(command));
           break;
-        default:
-          debugPrint('Unknown command type: $type');
-          final message = type == null
+        case UnknownCommandConfig():
+          debugPrint('Unknown command type: ${command.type}');
+          final message = command.type.isEmpty
               ? 'Action type not specified'
-              : 'Invalid action type: $type';
+              : 'Invalid action type: ${command.type}';
           showToast('Action failed', message);
           break;
       }
@@ -62,15 +46,27 @@ class CommandExecutorWindows implements CommandExecutor {
     moveWindowToMonitor(hwnd, targetMonitorIndex: mouseMonitorIndex);
   }
 
-  Future<void> _executeApp(CommandArg arg) async {
+  AppCommandConfig _prepareCommand(AppCommandConfig command) {
+    return command.replaceStrings((value) {
+      return value
+          .replaceAll(
+            CommandArgKeyword.defaultBrowserExe,
+            getDefaultBrowserExePath(),
+          )
+          .replaceAll(
+            CommandArgKeyword.homeDir,
+            Platform.environment['USERPROFILE'] ?? '',
+          );
+    });
+  }
+
+  Future<void> _executeApp(AppCommandConfig command) async {
     if (!Platform.isWindows) throw Exception();
 
     final mouseMonitorIndex = getMouseMonitorIndex();
 
-    final targetClass = arg.get('class');
-    final targetExe = arg.get('exe');
-    final excludeClasses = arg.getList('excludeClasses');
-    final excludeExes = arg.getList('excludeExes');
+    final targetClass = command.targetClass;
+    final targetExe = command.targetExe;
     final hwnds = findWindowsByFilter((className, exePath) {
       if (targetClass != null && className != targetClass) return false;
       if (targetExe != null &&
@@ -79,10 +75,10 @@ class CommandExecutorWindows implements CommandExecutor {
         return false;
       }
 
-      for (final excludeClass in excludeClasses) {
+      for (final excludeClass in command.excludeClasses) {
         if (className == excludeClass) return false;
       }
-      for (final excludeExe in excludeExes) {
+      for (final excludeExe in command.excludeExes) {
         if (p.basename(exePath.toLowerCase()) ==
             p.basename(excludeExe.toLowerCase())) {
           return false;
@@ -92,8 +88,7 @@ class CommandExecutorWindows implements CommandExecutor {
       return true;
     });
 
-    bool forceShowSelector = arg.getAs<bool>('forceShowSelector') ?? false;
-    if (hwnds.length == 1 && !forceShowSelector) {
+    if (hwnds.length == 1 && !command.forceShowSelector) {
       final hwnd = hwnds[0];
       bringWindowToFront(hwnd);
       moveWindowToMonitor(hwnd, targetMonitorIndex: mouseMonitorIndex);
@@ -103,7 +98,7 @@ class CommandExecutorWindows implements CommandExecutor {
     } else {
       // No existing window found, run a new process
       debugPrint("Window not found. Running a new process.");
-      final runTarget = arg.get('run_target');
+      final runTarget = command.runTarget;
       if (runTarget != null) {
         final process = await Process.start(
           runTarget,

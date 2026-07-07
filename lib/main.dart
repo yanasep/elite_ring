@@ -1,5 +1,5 @@
 import 'package:elite_ring/data/providers.dart';
-import 'package:elite_ring/data/settings_reposiroty.dart';
+import 'package:elite_ring/data/settings_repository.dart';
 import 'package:elite_ring/platform/current_platform_services.dart';
 import 'package:elite_ring/presentation/action_ring.dart';
 import 'package:flutter/material.dart';
