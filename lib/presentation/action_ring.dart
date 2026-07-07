@@ -27,6 +27,10 @@ class ActionRing extends ConsumerStatefulWidget {
 
 class _ActionRingState extends ConsumerState<ActionRing>
     with TickerProviderStateMixin {
+  static const _showAnimationDuration = Duration(milliseconds: 100);
+  static const _hideAnimationDuration = Duration(milliseconds: 150);
+  static const _layerSwitchAnimationStart = 0.5;
+
   Offset _center = Offset.zero;
   late AnimationController _controller;
   late AnimationController _executionController;
@@ -181,7 +185,7 @@ class _ActionRingState extends ConsumerState<ActionRing>
 
     _showingState = ShowingState.showAnim;
 
-    _controller.duration = const Duration(milliseconds: 100);
+    _controller.duration = _showAnimationDuration;
     _controller.forward(from: 0);
     await Future.delayed(_controller.duration ?? Duration.zero);
     if (_showingState != ShowingState.showAnim) return;
@@ -229,7 +233,7 @@ class _ActionRingState extends ConsumerState<ActionRing>
         await Future.delayed(_executionController.duration!);
         if (_showingState != ShowingState.hideAnim) return;
       } else {
-        _controller.duration = Duration(milliseconds: 150);
+        _controller.duration = _hideAnimationDuration;
         _controller.reverse();
 
         await Future.delayed(_controller.duration!);
@@ -312,12 +316,13 @@ class _ActionRingState extends ConsumerState<ActionRing>
   }
 
   void _syncActiveModifierKey() {
-    _updateActiveModifierKey(_readActiveModifierKey());
+    _updateActiveModifierKey(_readActiveModifierKey(), animate: true);
   }
 
   void _updateActiveModifierKey(
     ModifierKey? modifierKey, {
     bool force = false,
+    bool animate = false,
   }) {
     if (!force && modifierKey == _activeModifierKey) return;
 
@@ -330,6 +335,15 @@ class _ActionRingState extends ConsumerState<ActionRing>
     }
     ref.read(hoveredButtonIndexProvider.notifier).updateIndex(null);
     ref.read(executedButtonIndexProvider.notifier).updateIndex(null);
+
+    if (animate && _showingState == ShowingState.shown) {
+      _playLayerSwitchAnimation();
+    }
+  }
+
+  void _playLayerSwitchAnimation() {
+    _controller.duration = _showAnimationDuration;
+    _controller.forward(from: _layerSwitchAnimationStart);
   }
 
   Offset _calcOffset(double radius, int index, int count) {
