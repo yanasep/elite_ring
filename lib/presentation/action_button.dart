@@ -23,13 +23,10 @@ class ActionButtonViewModel {
 class ActionButton extends ConsumerWidget {
   final ActionButtonViewModel viewModel;
 
-  const ActionButton({super.key, 
-    required this.viewModel,
-  });
+  const ActionButton({super.key, required this.viewModel});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    
     final executedIndex = ref.watch(executedButtonIndexProvider);
     final hoveredIndex = ref.watch(hoveredButtonIndexProvider);
     final isHovered = hoveredIndex == viewModel.index;
@@ -41,7 +38,7 @@ class ActionButton extends ConsumerWidget {
     final color = isHovered || isSelfExecuted
         ? Colors.blueAccent.withAlpha(230)
         : Colors.black.withAlpha(200);
-    
+
     return Transform.translate(
       offset: viewModel.offset,
       child: AnimatedScale(
@@ -50,7 +47,9 @@ class ActionButton extends ConsumerWidget {
         curve: Curves.easeOut,
         child: AnimatedOpacity(
           opacity: isSelfExecuted || isOtherExecuted ? 0.0 : 1.0,
-          duration: isSelfExecuted ? const Duration(milliseconds: 250) : const Duration(milliseconds: 150),
+          duration: isSelfExecuted
+              ? const Duration(milliseconds: 250)
+              : const Duration(milliseconds: 150),
           curve: isSelfExecuted ? Curves.easeIn : Curves.easeOut,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 150),
@@ -63,12 +62,17 @@ class ActionButton extends ConsumerWidget {
               boxShadow: [
                 if (isHovered || isSelfExecuted)
                   const BoxShadow(
-                      color: Colors.blueAccent,
-                      blurRadius: 20,
-                      spreadRadius: 2),
+                    color: Colors.blueAccent,
+                    blurRadius: 20,
+                    spreadRadius: 2,
+                  ),
               ],
             ),
-            child: _createIconWidget(viewModel.iconCodeOrPath, size, viewModel.isColorIcon),
+            child: _createIconWidget(
+              viewModel.iconCodeOrPath,
+              size,
+              viewModel.isColorIcon,
+            ),
           ),
         ),
       ),
@@ -76,9 +80,8 @@ class ActionButton extends ConsumerWidget {
   }
 
   Widget _createIconWidget(String iconCodeOrPath, double size, bool isColor) {
-
     final color = Colors.white;
-    
+
     int? codePoint = int.tryParse(iconCodeOrPath);
     if (codePoint != null) {
       const double padding = 24;
@@ -88,6 +91,7 @@ class ActionButton extends ConsumerWidget {
         curve: Curves.easeOut,
         builder: (context, animatedSize, _) {
           return Icon(
+            // ignore: non_const_argument_for_const_parameter
             IconData(codePoint, fontFamily: 'MaterialIcons'),
             color: color,
             size: animatedSize,
@@ -102,28 +106,17 @@ class ActionButton extends ConsumerWidget {
         if (isColor) {
           return Padding(
             padding: const EdgeInsets.all(12),
-            child: Image.file(
-              file,
-              fit: BoxFit.contain,
-            ),
+            child: Image.file(file, fit: BoxFit.contain),
           );
-        }
-        else {
+        } else {
           return Padding(
             padding: const EdgeInsets.all(10),
-            child: ImageIcon(
-              FileImage(file),
-              color: color,
-            ),
+            child: ImageIcon(FileImage(file), color: color),
           );
         }
       }
     }
-    
-    return Icon(
-      Icons.error, 
-      color: color,
-      size: size
-    );
+
+    return Icon(Icons.error, color: color, size: size);
   }
 }

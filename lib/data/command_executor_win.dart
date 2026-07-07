@@ -2,34 +2,48 @@ import 'dart:io';
 
 import 'package:elite_ring/data/command_arg.dart';
 import 'package:elite_ring/data/command_executor.dart';
-import 'package:elite_ring/data/providers.dart';
 import 'package:elite_ring/data/settings.dart';
+import 'package:elite_ring/platform/app_platform_services.dart';
+import 'package:elite_ring/platform/window_candidate.dart';
 import 'package:elite_ring/util/win_monitor_utility.dart';
 import 'package:elite_ring/util/win_toast_utility.dart';
 import 'package:elite_ring/util/win_utility.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
 class CommandExecutorWindows implements CommandExecutor {
-  final Ref _ref;
-  CommandExecutorWindows(this._ref);
+  final WindowSelectionHandler _selectWindows;
+
+  CommandExecutorWindows({required WindowSelectionHandler selectWindows})
+    : _selectWindows = selectWindows;
 
   @override
-  void execute(Map<String, dynamic> args) async {
+  Future<void> execute(Map<String, dynamic> args) async {
     try {
       final arg = CommandArg(args);
-      arg.addProcessor((x) => x.replaceAll(CommandArgKeyword.defaultBrowserExe, getDefaultBrowserExePath()));
-      arg.addProcessor((x) => x.replaceAll(CommandArgKeyword.homeDir, Platform.environment['USERPROFILE'] ?? ''));
+      arg.addProcessor(
+        (x) => x.replaceAll(
+          CommandArgKeyword.defaultBrowserExe,
+          getDefaultBrowserExePath(),
+        ),
+      );
+      arg.addProcessor(
+        (x) => x.replaceAll(
+          CommandArgKeyword.homeDir,
+          Platform.environment['USERPROFILE'] ?? '',
+        ),
+      );
 
       final type = arg.get('type');
       switch (type) {
         case 'app':
-          _executeApp(arg);
+          await _executeApp(arg);
           break;
         default:
           debugPrint('Unknown command type: $type');
-          final message = type == null ? 'Action type not specified' : 'Invalid action type: $type';
+          final message = type == null
+              ? 'Action type not specified'
+              : 'Invalid action type: $type';
           showToast('Action failed', message);
           break;
       }
@@ -40,15 +54,15 @@ class CommandExecutorWindows implements CommandExecutor {
   }
 
   @override
-  void focusApp(int id) {
-    int hwnd = id;
+  void focusApp(WindowCandidate window) {
+    final hwnd = window.id as int;
     bringWindowToFront(hwnd);
 
     final mouseMonitorIndex = getMouseMonitorIndex();
     moveWindowToMonitor(hwnd, targetMonitorIndex: mouseMonitorIndex);
   }
 
-  void _executeApp(CommandArg arg) async {
+  Future<void> _executeApp(CommandArg arg) async {
     if (!Platform.isWindows) throw Exception();
 
     final mouseMonitorIndex = getMouseMonitorIndex();
@@ -59,13 +73,20 @@ class CommandExecutorWindows implements CommandExecutor {
     final excludeExes = arg.getList('excludeExes');
     final hwnds = findWindowsByFilter((className, exePath) {
       if (targetClass != null && className != targetClass) return false;
-      if (targetExe != null && p.basename(exePath.toLowerCase()) != p.basename(targetExe.toLowerCase())) return false;
+      if (targetExe != null &&
+          p.basename(exePath.toLowerCase()) !=
+              p.basename(targetExe.toLowerCase())) {
+        return false;
+      }
 
       for (final excludeClass in excludeClasses) {
         if (className == excludeClass) return false;
       }
       for (final excludeExe in excludeExes) {
-        if (p.basename(exePath.toLowerCase()) == p.basename(excludeExe.toLowerCase())) return false;
+        if (p.basename(exePath.toLowerCase()) ==
+            p.basename(excludeExe.toLowerCase())) {
+          return false;
+        }
       }
 
       return true;
@@ -99,12 +120,14 @@ class CommandExecutorWindows implements CommandExecutor {
   }
 
   void _selectWindow(List<int> hwnds) {
-    _ref.read(thumbnailGridHwndsProvider.notifier).show(hwnds);
+    _selectWindows([for (final hwnd in hwnds) WindowCandidate(id: hwnd)]);
   }
 
   /// 指定プロセスのwindowが取得できるまで待つ
-  Future<int> waitForProcessHwnd(int pid, {Duration timeout = const Duration(seconds: 10)}) async {
-
+  Future<int> waitForProcessHwnd(
+    int pid, {
+    Duration timeout = const Duration(seconds: 10),
+  }) async {
     // ウィンドウ出現待機ループ
     final stopwatch = Stopwatch()..start();
     int hwnd = 0;

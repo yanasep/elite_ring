@@ -1,16 +1,10 @@
-import 'dart:io';
-
 import 'package:elite_ring/data/providers.dart';
 import 'package:elite_ring/data/settings_reposiroty.dart';
+import 'package:elite_ring/platform/current_platform_services.dart';
 import 'package:elite_ring/presentation/action_ring.dart';
-import 'package:elite_ring/util/global_hotkey_manager.dart';
-import 'package:elite_ring/util/thumbnail_grid.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:system_tray/system_tray.dart';
 import 'package:screen_retriever/screen_retriever.dart';
-import 'package:win32/win32.dart';
-import 'package:win_toast/win_toast.dart';
 import 'package:window_manager/window_manager.dart';
 
 void main() async {
@@ -33,35 +27,17 @@ void main() async {
   await windowManager.setIgnoreMouseEvents(true);
   await windowManager.hide();
 
-  // for hot reload
-  globalHotKeyManager.unregisterAll();
+  final platformServices = createAppPlatformServices();
+  await platformServices.initialize();
 
-  // initialize toast with you aumId, displayName and iconPath
-  WinToast.instance().initialize(
-    aumId: 'com.yanasep.EliteRing',
-    displayName: 'Elite Ring',
-    iconPath: 'assets/app_icon.ico',
-    clsid: '',
+  runApp(
+    ProviderScope(
+      overrides: [
+        appPlatformServicesProvider.overrideWithValue(platformServices),
+      ],
+      child: const MyApp(),
+    ),
   );
-
-  runApp(ProviderScope(child: MyApp()));
-
-  // await Future.delayed(Duration(milliseconds: 100));
-  // await windowManager.hide();
-
-  // final hwnd = await windowManager.getId();
-  // final rect = getMonitorRect(hwnd);
-  // windowManager.setSize(Size(rect.width.toDouble(), rect.height.to));
-  // runApp(MaterialApp(
-  //   home: ThumbnailGrid(
-  //       hwndList: findWindowsByExeName("code.exe"),
-  //       destinationHwnd: hwnd,
-  //       onSelect: (hwnd) {
-  //         print('Selected window: $hwnd');
-  //       },
-  //     ),
-  // )
-  // );
 }
 
 class MyApp extends ConsumerStatefulWidget {
@@ -74,7 +50,7 @@ class MyApp extends ConsumerStatefulWidget {
 }
 
 class _MyAppState extends ConsumerState<MyApp> {
-  int? _mainAppHwnd;
+  Object? _windowSelectorDestinationId;
 
   @override
   void initState() {
@@ -82,25 +58,28 @@ class _MyAppState extends ConsumerState<MyApp> {
     _initTray();
     _initHotKey();
 
-    // Get the window handle for the thumbnail destination
-    windowManager.getId().then((hwnd) {
-      if (mounted) {
-        setState(() {
-          _mainAppHwnd = hwnd;
-        });
-      }
-    });
+    ref.read(appPlatformServicesProvider).getWindowSelectorDestinationId().then(
+      (id) {
+        if (mounted) {
+          setState(() {
+            _windowSelectorDestinationId = id;
+          });
+        }
+      },
+    );
   }
 
   void _initHotKey() {
-    final hotKey = [VK_XBUTTON2];
-    globalHotKeyManager.registerHotKey(hotKey, (event) {
-      if (event == ComboEventType.down) {
-        ref.read(isShowInputNotifierProvider.notifier).updateValue(true);
-      } else if (event == ComboEventType.up) {
-        ref.read(isShowInputNotifierProvider.notifier).updateValue(false);
-      }
-    });
+    ref
+        .read(appPlatformServicesProvider)
+        .registerActivationHotKey(
+          onDown: () {
+            ref.read(isShowInputNotifierProvider.notifier).updateValue(true);
+          },
+          onUp: () {
+            ref.read(isShowInputNotifierProvider.notifier).updateValue(false);
+          },
+        );
   }
 
   @override
@@ -181,8 +160,9 @@ class _MyAppState extends ConsumerState<MyApp> {
     });
 
     final asyncConfig = ref.watch(configRepositoryProvider);
-    final thumbnailHwnds = ref.watch(thumbnailGridHwndsProvider);
+    final windowSelectorWindows = ref.watch(windowSelectorWindowsProvider);
     final canStartAnimation = ref.watch(canStartGridAnimationProvider);
+    final platformServices = ref.watch(appPlatformServicesProvider);
 
     return MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -204,17 +184,18 @@ class _MyAppState extends ConsumerState<MyApp> {
                   ActionRing(viewModel: ActionRingViewModel(config: config)),
             ),
 
-            // --- ThumbnailGrid Overlay ---
-            if (thumbnailHwnds != null && _mainAppHwnd != null)
-              ThumbnailGrid(
-                hwndList: thumbnailHwnds,
-                destinationHwnd: _mainAppHwnd!,
-                onSelect: (hwnd) {
-                  ref.read(commandExecutorProvider).focusApp(hwnd);
-                  ref.read(thumbnailGridHwndsProvider.notifier).hide();
+            // --- Window selector overlay ---
+            if (windowSelectorWindows != null &&
+                _windowSelectorDestinationId != null)
+              platformServices.buildWindowSelector(
+                windows: windowSelectorWindows,
+                destinationId: _windowSelectorDestinationId!,
+                onSelect: (window) {
+                  ref.read(commandExecutorProvider).focusApp(window);
+                  ref.read(windowSelectorWindowsProvider.notifier).hide();
                 },
                 onBackgroundTap: () {
-                  ref.read(thumbnailGridHwndsProvider.notifier).hide();
+                  ref.read(windowSelectorWindowsProvider.notifier).hide();
                 },
                 canStartAnimation: canStartAnimation,
               ),
@@ -225,33 +206,9 @@ class _MyAppState extends ConsumerState<MyApp> {
   }
 
   Future<void> _initTray() async {
-    final SystemTray systemTray = SystemTray();
-
-    final iconPath = Platform.isWindows
-        ? 'assets/app_icon.ico'
-        : 'assets/app_icon.png';
-
-    await systemTray.initSystemTray(
-      title: "",
-      iconPath: iconPath,
-      toolTip: "Elite Ring",
-    );
-
-    // create context menu
-    final Menu menu = Menu();
-    await menu.buildFrom([
-      MenuItemLabel(label: 'Refresh', onClicked: (menuItem) => _refresh()),
-      MenuSeparator(),
-      MenuItemLabel(label: 'Exit', onClicked: (menuItem) => _exit()),
-    ]);
-
-    await systemTray.setContextMenu(menu);
-
-    systemTray.registerSystemTrayEventHandler((eventName) {
-      if (eventName == "right-click") {
-        systemTray.popUpContextMenu();
-      }
-    });
+    await ref
+        .read(appPlatformServicesProvider)
+        .initializeTray(onRefresh: _refresh, onExit: _exit);
   }
 
   void _refresh() {
@@ -262,7 +219,7 @@ class _MyAppState extends ConsumerState<MyApp> {
   }
 
   void _exit() {
-    exit(0);
+    ref.read(appPlatformServicesProvider).exitApplication();
   }
 }
 

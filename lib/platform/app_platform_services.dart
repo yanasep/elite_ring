@@ -1,0 +1,38 @@
+import 'package:elite_ring/data/command_executor.dart';
+import 'package:elite_ring/platform/window_candidate.dart';
+import 'package:flutter/widgets.dart';
+
+typedef WindowSelectionHandler = void Function(List<WindowCandidate> windows);
+
+/// Platform-specific services used by the shared Flutter UI.
+abstract interface class AppPlatformServices {
+  Future<void> initialize();
+
+  void registerActivationHotKey({
+    required VoidCallback onDown,
+    required VoidCallback onUp,
+  });
+
+  Future<void> initializeTray({
+    required VoidCallback onRefresh,
+    required VoidCallback onExit,
+  });
+
+  Future<Object> getWindowSelectorDestinationId();
+
+  int getSecondaryActionButtonState();
+
+  CommandExecutor createCommandExecutor({
+    required WindowSelectionHandler selectWindows,
+  });
+
+  Widget buildWindowSelector({
+    required List<WindowCandidate> windows,
+    required Object destinationId,
+    required ValueChanged<WindowCandidate> onSelect,
+    required VoidCallback onBackgroundTap,
+    required bool canStartAnimation,
+  });
+
+  void exitApplication();
+}

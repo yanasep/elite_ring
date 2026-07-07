@@ -1,6 +1,6 @@
-
 import 'dart:async';
 import 'dart:ffi';
+import 'package:elite_ring/platform/window_candidate.dart';
 import 'package:elite_ring/util/win_thumbnail_utility.dart';
 import 'package:elite_ring/util/win_utility.dart';
 import 'package:flutter/material.dart';
@@ -9,16 +9,16 @@ import 'package:flutter/services.dart';
 import 'package:win32/win32.dart';
 
 /// メイン：複数サムネイルをグリッド表示
-class ThumbnailGrid extends StatefulWidget {
-  final List<int> hwndList;
-  final void Function(int hwnd) onSelect;
+class WindowsThumbnailGrid extends StatefulWidget {
+  final List<WindowCandidate> windows;
+  final void Function(WindowCandidate window) onSelect;
   final void Function()? onBackgroundTap;
   final int destinationHwnd; // Flutterウィンドウ自身のHWND
   final bool canStartAnimation; // 親からアニメーション開始を指示
 
-  const ThumbnailGrid({
+  const WindowsThumbnailGrid({
     super.key,
-    required this.hwndList,
+    required this.windows,
     required this.onSelect,
     this.onBackgroundTap,
     required this.destinationHwnd,
@@ -26,11 +26,11 @@ class ThumbnailGrid extends StatefulWidget {
   });
 
   @override
-  State<ThumbnailGrid> createState() => _ThumbnailGridState();
+  State<WindowsThumbnailGrid> createState() => _WindowsThumbnailGridState();
 }
 
-class _ThumbnailGridState extends State<ThumbnailGrid> {
-  late List<int> _hwndList;
+class _WindowsThumbnailGridState extends State<WindowsThumbnailGrid> {
+  late List<WindowCandidate> _windows;
   late final ScrollController _scrollController;
   late final List<GlobalKey<_ThumbnailCardState>> _cardKeys;
   bool _animationStarted = false;
@@ -39,8 +39,11 @@ class _ThumbnailGridState extends State<ThumbnailGrid> {
   @override
   void initState() {
     super.initState();
-    _hwndList = List.from(widget.hwndList);
-    _cardKeys = List.generate(_hwndList.length, (_) => GlobalKey<_ThumbnailCardState>());
+    _windows = List.from(widget.windows);
+    _cardKeys = List.generate(
+      _windows.length,
+      (_) => GlobalKey<_ThumbnailCardState>(),
+    );
     _scrollController = ScrollController();
     _scrollController.addListener(_onScroll);
 
@@ -50,12 +53,14 @@ class _ThumbnailGridState extends State<ThumbnailGrid> {
     });
 
     if (widget.canStartAnimation) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _startCardAnimations());
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _startCardAnimations(),
+      );
     }
   }
 
   @override
-  void didUpdateWidget(covariant ThumbnailGrid oldWidget) {
+  void didUpdateWidget(covariant WindowsThumbnailGrid oldWidget) {
     super.didUpdateWidget(oldWidget);
     // canStartAnimationがfalseからtrueに変わった瞬間にアニメーションを開始
     if (widget.canStartAnimation && !oldWidget.canStartAnimation) {
@@ -77,18 +82,23 @@ class _ThumbnailGridState extends State<ThumbnailGrid> {
 
       final renderBox = cardContext.findRenderObject() as RenderBox;
       final cardSize = renderBox.size;
-      final cardPosition = renderBox.localToGlobal(Offset.zero) + Offset(0, 200); // 1列の場合に向きが被らないように少しずらす
-      final cardCenter = Offset(cardPosition.dx + cardSize.width / 2, cardPosition.dy + cardSize.height / 2);
-      
+      final cardPosition =
+          renderBox.localToGlobal(Offset.zero) +
+          Offset(0, 200); // 1列の場合に向きが被らないように少しずらす
+      final cardCenter = Offset(
+        cardPosition.dx + cardSize.width / 2,
+        cardPosition.dy + cardSize.height / 2,
+      );
+
       final vector = cardCenter - screenCenter;
-      
+
       if (vector.distance == 0) {
         cardState.startAnimation(const Offset(0, 0.2));
         continue;
       }
 
       final normalized = vector / vector.distance;
-      final beginOffset = normalized * 0.3; 
+      final beginOffset = normalized * 0.3;
       cardState.startAnimation(beginOffset);
     }
   }
@@ -104,19 +114,20 @@ class _ThumbnailGridState extends State<ThumbnailGrid> {
   void _checkWindowExistence() {
     if (!mounted) return;
 
-    final closedWindows = <int>[];
-    for (final hwnd in _hwndList) {
+    final closedWindows = <WindowCandidate>[];
+    for (final window in _windows) {
+      final hwnd = _hwndOf(window);
       if (IsWindow(hwnd) == FALSE) {
-        closedWindows.add(hwnd);
+        closedWindows.add(window);
       }
     }
 
     if (closedWindows.isNotEmpty) {
       setState(() {
-        for (final hwnd in closedWindows) {
-          final index = _hwndList.indexOf(hwnd);
+        for (final window in closedWindows) {
+          final index = _windows.indexOf(window);
           if (index != -1) {
-            _hwndList.removeAt(index);
+            _windows.removeAt(index);
             _cardKeys.removeAt(index);
           }
         }
@@ -132,17 +143,19 @@ class _ThumbnailGridState extends State<ThumbnailGrid> {
 
   @override
   Widget build(BuildContext context) {
-    final hwnds = _hwndList;
+    final windows = _windows;
     final itemHeight = 300;
 
-    if (hwnds.isEmpty) {
+    if (windows.isEmpty) {
       return GestureDetector(
-      onTap: widget.onBackgroundTap,
+        onTap: widget.onBackgroundTap,
         child: Container(
           color: Colors.black.withAlpha(178),
           child: const Center(
-            child: Text('No Windows Detected',
-                style: TextStyle(fontSize: 18, color: Colors.white70)),
+            child: Text(
+              'No Windows Detected',
+              style: TextStyle(fontSize: 18, color: Colors.white70),
+            ),
           ),
         ),
       );
@@ -151,7 +164,8 @@ class _ThumbnailGridState extends State<ThumbnailGrid> {
     return Focus(
       autofocus: true,
       onKeyEvent: (node, event) {
-        if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.escape) {
+        if (event is KeyDownEvent &&
+            event.logicalKey == LogicalKeyboardKey.escape) {
           widget.onBackgroundTap?.call();
           return KeyEventResult.handled;
         }
@@ -159,63 +173,71 @@ class _ThumbnailGridState extends State<ThumbnailGrid> {
       },
       child: GestureDetector(
         onTap: widget.onBackgroundTap,
-      child: Container( // Add Container here for background
-        color: Colors.black.withAlpha(178), // Semi-transparent black background
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              controller: _scrollController,
-              padding: const EdgeInsets.all(8),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  // Subtract vertical padding to be precise
-                  minHeight: constraints.maxHeight - 16,
-                ),
-                child: Center(
-                  child: Wrap(
-                    spacing: 32,
-                    runSpacing: 32,
-                    alignment: WrapAlignment.center,
-                    children: List.generate(hwnds.length, (i) {
-                      final hwnd = hwnds[i];
-                      final sourceRect = getWinRect(hwnd);
-                      final scale = itemHeight / sourceRect.height;
-                      return ThumbnailCard(
-                        key: _cardKeys[i],
-                        hwnd: hwnd,
-                        destinationHwnd: widget.destinationHwnd,
-                        onSelect: widget.onSelect,
-                        onClose: (closedHwnd) async {
-                          closeWindow(closedHwnd);
-                          // Wait for window to close
-                          await Future.delayed(const Duration(milliseconds: 200));
-                          // Check if window is actually closed
-                          if (IsWindow(closedHwnd) == FALSE) {
-                            if (mounted) {
-                              setState(() {
-                                final index = _hwndList.indexOf(closedHwnd);
-                                if (index != -1) {
-                                  _hwndList.removeAt(index);
-                                  _cardKeys.removeAt(index);
-                                }
-                              });
+        child: Container(
+          // Add Container here for background
+          color: Colors.black.withAlpha(
+            178,
+          ), // Semi-transparent black background
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                controller: _scrollController,
+                padding: const EdgeInsets.all(8),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    // Subtract vertical padding to be precise
+                    minHeight: constraints.maxHeight - 16,
+                  ),
+                  child: Center(
+                    child: Wrap(
+                      spacing: 32,
+                      runSpacing: 32,
+                      alignment: WrapAlignment.center,
+                      children: List.generate(windows.length, (i) {
+                        final window = windows[i];
+                        final hwnd = _hwndOf(window);
+                        final sourceRect = getWinRect(hwnd);
+                        final scale = itemHeight / sourceRect.height;
+                        return ThumbnailCard(
+                          key: _cardKeys[i],
+                          hwnd: hwnd,
+                          destinationHwnd: widget.destinationHwnd,
+                          onSelect: (_) => widget.onSelect(window),
+                          onClose: (closedHwnd) async {
+                            closeWindow(closedHwnd);
+                            // Wait for window to close
+                            await Future.delayed(
+                              const Duration(milliseconds: 200),
+                            );
+                            // Check if window is actually closed
+                            if (IsWindow(closedHwnd) == FALSE) {
+                              if (mounted) {
+                                setState(() {
+                                  final index = _windows.indexOf(window);
+                                  if (index != -1) {
+                                    _windows.removeAt(index);
+                                    _cardKeys.removeAt(index);
+                                  }
+                                });
+                              }
                             }
-                          }
-                        },
-                        width: sourceRect.width * scale,
-                        height: itemHeight.toDouble(),
-                      );
-                    }),
+                          },
+                          width: sourceRect.width * scale,
+                          height: itemHeight.toDouble(),
+                        );
+                      }),
+                    ),
                   ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
-      ),
       ),
     );
   }
+
+  int _hwndOf(WindowCandidate window) => window.id as int;
 }
 
 /// 個々のサムネイルカード
@@ -241,7 +263,8 @@ class ThumbnailCard extends StatefulWidget {
   State<ThumbnailCard> createState() => _ThumbnailCardState();
 }
 
-class _ThumbnailCardState extends State<ThumbnailCard> with SingleTickerProviderStateMixin {
+class _ThumbnailCardState extends State<ThumbnailCard>
+    with SingleTickerProviderStateMixin {
   late final _NativeThumbnailHost _nativeHost;
   late final Pointer<RECT> _rec;
   final key = GlobalKey();
@@ -284,13 +307,9 @@ class _ThumbnailCardState extends State<ThumbnailCard> with SingleTickerProvider
   void startAnimation(Offset begin) {
     if (!mounted) return;
     setState(() {
-      _slideAnimation = Tween<Offset>(
-        begin: begin,
-        end: Offset.zero,
-      ).animate(CurvedAnimation(
-        parent: _animationController,
-        curve: Curves.easeOut,
-      ));
+      _slideAnimation = Tween<Offset>(begin: begin, end: Offset.zero).animate(
+        CurvedAnimation(parent: _animationController, curve: Curves.easeOut),
+      );
     });
     _animationController.forward();
   }
@@ -327,7 +346,12 @@ class _ThumbnailCardState extends State<ThumbnailCard> with SingleTickerProvider
                   height: 38,
                   padding: const EdgeInsets.only(left: 16),
                   decoration: BoxDecoration(
-                    color: const Color.fromARGB(60, 32, 32, 32).withAlpha(_isHovered ? 255 : 130),
+                    color: const Color.fromARGB(
+                      60,
+                      32,
+                      32,
+                      32,
+                    ).withAlpha(_isHovered ? 255 : 130),
                     borderRadius: const BorderRadius.only(
                       topLeft: Radius.circular(10),
                       topRight: Radius.circular(10),
@@ -338,19 +362,30 @@ class _ThumbnailCardState extends State<ThumbnailCard> with SingleTickerProvider
                       Expanded(
                         child: Text(
                           title,
-                          style: const TextStyle(inherit: false, color: Colors.white, fontSize: 14, fontWeight: FontWeight.normal),
+                          style: const TextStyle(
+                            inherit: false,
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.normal,
+                          ),
                           overflow: TextOverflow.ellipsis,
                           maxLines: 1,
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.close, size: 18, color: Colors.white70),
+                        icon: const Icon(
+                          Icons.close,
+                          size: 18,
+                          color: Colors.white70,
+                        ),
                         onPressed: () => widget.onClose(widget.hwnd),
                         style: IconButton.styleFrom(
                           backgroundColor: Colors.transparent,
                           hoverColor: Colors.redAccent,
                           shape: const RoundedRectangleBorder(
-                            borderRadius: BorderRadius.only(topRight: Radius.circular(10)),
+                            borderRadius: BorderRadius.only(
+                              topRight: Radius.circular(10),
+                            ),
                           ),
                           padding: EdgeInsets.zero,
                         ),
@@ -368,7 +403,7 @@ class _ThumbnailCardState extends State<ThumbnailCard> with SingleTickerProvider
                         _isCallbackScheduled = false;
                       });
                     }
-            
+
                     return Container(
                       key: key,
                       height: widget.height,
@@ -379,7 +414,7 @@ class _ThumbnailCardState extends State<ThumbnailCard> with SingleTickerProvider
                           bottomRight: Radius.circular(10),
                         ),
                         border: Border.all(color: Colors.white24),
-                      )
+                      ),
                     );
                   },
                 ),

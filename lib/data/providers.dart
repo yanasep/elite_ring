@@ -1,11 +1,13 @@
 import 'package:elite_ring/data/command_executor.dart';
-import 'package:elite_ring/data/command_executor_win.dart';
+import 'package:elite_ring/platform/app_platform_services.dart';
+import 'package:elite_ring/platform/current_platform_services.dart';
+import 'package:elite_ring/platform/window_candidate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 enum WindowDisplayState { hidden, ring, grid }
 
 final windowDisplayStateProvider = Provider<WindowDisplayState>((ref) {
-  if (ref.watch(thumbnailGridHwndsProvider) != null) {
+  if (ref.watch(windowSelectorWindowsProvider) != null) {
     return WindowDisplayState.grid;
   }
   if (ref.watch(actionRingVisibleProvider)) {
@@ -21,12 +23,13 @@ class IntValueNotifier extends Notifier<int?> {
   void updateIndex(int? index) => state = index;
 }
 
-final hoveredButtonIndexProvider =
-    NotifierProvider<IntValueNotifier, int?>(IntValueNotifier.new);
+final hoveredButtonIndexProvider = NotifierProvider<IntValueNotifier, int?>(
+  IntValueNotifier.new,
+);
 
-final executedButtonIndexProvider =
-    NotifierProvider<IntValueNotifier, int?>(IntValueNotifier.new);
-
+final executedButtonIndexProvider = NotifierProvider<IntValueNotifier, int?>(
+  IntValueNotifier.new,
+);
 
 class IsShowNotifier extends Notifier<bool> {
   @override
@@ -35,8 +38,9 @@ class IsShowNotifier extends Notifier<bool> {
   void updateValue(bool isShow) => state = isShow;
 }
 
-final isShowInputNotifierProvider =
-    NotifierProvider<IsShowNotifier, bool>(IsShowNotifier.new);
+final isShowInputNotifierProvider = NotifierProvider<IsShowNotifier, bool>(
+  IsShowNotifier.new,
+);
 
 // --- ActionRingの表示状態管理 ---
 class ActionRingVisibleNotifier extends Notifier<bool> {
@@ -56,18 +60,18 @@ class ActionRingVisibleNotifier extends Notifier<bool> {
 
 final actionRingVisibleProvider =
     NotifierProvider<ActionRingVisibleNotifier, bool>(
-        ActionRingVisibleNotifier.new);
+      ActionRingVisibleNotifier.new,
+    );
 
-
-// --- ThumbnailGridの表示状態管理 ---
-class ThumbnailGridHwndsNotifier extends Notifier<List<int>?> {
+// --- Window selector display state ---
+class WindowSelectorWindowsNotifier extends Notifier<List<WindowCandidate>?> {
   @override
-  List<int>? build() {
-    return null; // 初期状態は非表示 (hwndsがnull)
+  List<WindowCandidate>? build() {
+    return null;
   }
 
-  void show(List<int> hwnds) {
-    state = hwnds;
+  void show(List<WindowCandidate> windows) {
+    state = windows;
   }
 
   void hide() {
@@ -75,19 +79,30 @@ class ThumbnailGridHwndsNotifier extends Notifier<List<int>?> {
   }
 }
 
-final thumbnailGridHwndsProvider =
-    NotifierProvider<ThumbnailGridHwndsNotifier, List<int>?>( 
-        ThumbnailGridHwndsNotifier.new);
+final windowSelectorWindowsProvider =
+    NotifierProvider<WindowSelectorWindowsNotifier, List<WindowCandidate>?>(
+      WindowSelectorWindowsNotifier.new,
+    );
+
+final appPlatformServicesProvider = Provider<AppPlatformServices>((ref) {
+  return createAppPlatformServices();
+});
 
 // --- CommandExecutor ---
 final commandExecutorProvider = Provider<CommandExecutor>((ref) {
-  return CommandExecutorWindows(ref);
+  final platformServices = ref.watch(appPlatformServicesProvider);
+  return platformServices.createCommandExecutor(
+    selectWindows: (windows) {
+      ref.read(windowSelectorWindowsProvider.notifier).show(windows);
+    },
+  );
 });
 
 // --- 派生Provider ---
 final isUiVisibleProvider = Provider<bool>((ref) {
   final isActionRingVisible = ref.watch(actionRingVisibleProvider);
-  final isThumbnailGridVisible = ref.watch(thumbnailGridHwndsProvider) != null;
+  final isThumbnailGridVisible =
+      ref.watch(windowSelectorWindowsProvider) != null;
   return isActionRingVisible || isThumbnailGridVisible;
 });
 
@@ -100,4 +115,5 @@ class CanStartGridAnimationNotifier extends Notifier<bool> {
 
 final canStartGridAnimationProvider =
     NotifierProvider<CanStartGridAnimationNotifier, bool>(
-        CanStartGridAnimationNotifier.new);
+      CanStartGridAnimationNotifier.new,
+    );

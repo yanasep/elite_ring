@@ -9,23 +9,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:screen_retriever/screen_retriever.dart';
 import 'package:window_manager/window_manager.dart';
-import 'package:win32/win32.dart';
 
 class ActionRingViewModel {
   final RingConfig config;
 
-  const ActionRingViewModel({
-    required this.config
-  });
+  const ActionRingViewModel({required this.config});
 }
 
 class ActionRing extends ConsumerStatefulWidget {
-
   final ActionRingViewModel viewModel;
 
-  const ActionRing({super.key,
-    required this.viewModel
-    });
+  const ActionRing({super.key, required this.viewModel});
 
   @override
   ConsumerState<ConsumerStatefulWidget> createState() {
@@ -33,16 +27,15 @@ class ActionRing extends ConsumerStatefulWidget {
   }
 }
 
-class _ActionRingState extends ConsumerState<ActionRing> 
-  with TickerProviderStateMixin, WindowListener {
-  
+class _ActionRingState extends ConsumerState<ActionRing>
+    with TickerProviderStateMixin, WindowListener {
   Offset _center = Offset.zero;
   late AnimationController _controller;
   late AnimationController _executionController;
   ShowingState _showingState = ShowingState.notInitialized;
   Timer? _cursorPollTimer;
   int _secondaryKeyState = 0;
-  
+
   @override
   void initState() {
     super.initState();
@@ -56,7 +49,7 @@ class _ActionRingState extends ConsumerState<ActionRing>
     );
 
     windowManager.addListener(this);
-    
+
     // ウィジェット中央を基準に
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -69,7 +62,6 @@ class _ActionRingState extends ConsumerState<ActionRing>
 
   @override
   Widget build(BuildContext context) {
-
     var config = widget.viewModel.config;
     ref.listen(isShowInputNotifierProvider, (_, isShow) {
       _onChangeShowHideInput(isShow);
@@ -78,11 +70,17 @@ class _ActionRingState extends ConsumerState<ActionRing>
     var result = AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
-        final executionOpacity = 1.0 - CurvedAnimation(
-          parent: _executionController, curve: Curves.easeOut
-        ).value;
-        final rotation = Tween<double>(begin: -pi / 4, end: 0).transform(opacity);
-        
+        final executionOpacity =
+            1.0 -
+            CurvedAnimation(
+              parent: _executionController,
+              curve: Curves.easeOut,
+            ).value;
+        final rotation = Tween<double>(
+          begin: -pi / 4,
+          end: 0,
+        ).transform(opacity);
+
         return Opacity(
           opacity: opacity,
           child: Transform.rotate(
@@ -96,16 +94,17 @@ class _ActionRingState extends ConsumerState<ActionRing>
                     ActionButton(
                       viewModel: ActionButtonViewModel(
                         index: i,
-                        offset: _calcOffset(config.radius * opacity, i, config.actions.length),
+                        offset: _calcOffset(
+                          config.radius * opacity,
+                          i,
+                          config.actions.length,
+                        ),
                         iconCodeOrPath: config.actions[i].iconCodeOrPath,
                         isColorIcon: config.actions[i].isColorIcon,
                         size: config.iconSize,
-                      )
+                      ),
                     ),
-                  Opacity(
-                    opacity: executionOpacity,
-                    child: CenterIcon()
-                  ),
+                  Opacity(opacity: executionOpacity, child: CenterIcon()),
                 ],
               ),
             ),
@@ -113,11 +112,11 @@ class _ActionRingState extends ConsumerState<ActionRing>
         );
       },
     );
-    
+
     if (_showingState == ShowingState.showAnim) {
       _controller.forward();
     }
-    
+
     return result;
   }
 
@@ -126,9 +125,12 @@ class _ActionRingState extends ConsumerState<ActionRing>
       parent: _controller,
       curve: Curves.easeOut,
     ).value;
-    final executionOpacity = 1.0 - CurvedAnimation(
-      parent: _executionController, curve: Curves.easeOut
-    ).value;
+    final executionOpacity =
+        1.0 -
+        CurvedAnimation(
+          parent: _executionController,
+          curve: Curves.easeOut,
+        ).value;
     return showOpacity * executionOpacity;
   }
 
@@ -143,11 +145,12 @@ class _ActionRingState extends ConsumerState<ActionRing>
 
   void _onChangeShowHideInput(bool isShow) async {
     if (isShow) {
-      if (_showingState == ShowingState.hidden || _showingState == ShowingState.hideAnim || _showingState == ShowingState.notInitialized) {
+      if (_showingState == ShowingState.hidden ||
+          _showingState == ShowingState.hideAnim ||
+          _showingState == ShowingState.notInitialized) {
         _show();
       }
-    }
-    else {
+    } else {
       if (_showingState == ShowingState.shown) {
         final executed = await _executeSelected();
         _hide(executed: executed);
@@ -158,13 +161,18 @@ class _ActionRingState extends ConsumerState<ActionRing>
   }
 
   void _show() async {
-    if (_showingState == ShowingState.shown || _showingState == ShowingState.showAnim) return;
+    if (_showingState == ShowingState.shown ||
+        _showingState == ShowingState.showAnim) {
+      return;
+    }
 
-    _secondaryKeyState = GetKeyState(VK_RBUTTON);
+    _secondaryKeyState = ref
+        .read(appPlatformServicesProvider)
+        .getSecondaryActionButtonState();
 
     // Hide ThumbnailGrid if it's open
-    ref.read(thumbnailGridHwndsProvider.notifier).hide();
-    
+    ref.read(windowSelectorWindowsProvider.notifier).hide();
+
     // Notify that the ring should be visible
     ref.read(actionRingVisibleProvider.notifier).show();
 
@@ -184,7 +192,9 @@ class _ActionRingState extends ConsumerState<ActionRing>
 
     // XButtonをホールド中はマウスイベントが受け取れないため、手動でPollする
     _cursorPollTimer?.cancel();
-    _cursorPollTimer = Timer.periodic(const Duration(milliseconds: 16), (timer) {
+    _cursorPollTimer = Timer.periodic(const Duration(milliseconds: 16), (
+      timer,
+    ) {
       _pollCursorPosition();
     });
   }
@@ -202,8 +212,11 @@ class _ActionRingState extends ConsumerState<ActionRing>
   void _hide({bool executed = false}) async {
     _cursorPollTimer?.cancel();
     _cursorPollTimer = null;
-    if (_showingState == ShowingState.hidden || _showingState == ShowingState.hideAnim) return;
-    
+    if (_showingState == ShowingState.hidden ||
+        _showingState == ShowingState.hideAnim) {
+      return;
+    }
+
     _showingState = ShowingState.hideAnim;
     bool isVisible = await windowManager.isVisible();
     if (_showingState != ShowingState.hideAnim) return;
@@ -215,14 +228,14 @@ class _ActionRingState extends ConsumerState<ActionRing>
       } else {
         _controller.duration = Duration(milliseconds: 150);
         _controller.reverse();
-        
+
         await Future.delayed(_controller.duration!);
         if (_showingState != ShowingState.hideAnim) return;
       }
 
       if (_showingState != ShowingState.hideAnim) return;
     }
-    
+
     _controller.reset();
     _executionController.reset();
     ref.read(executedButtonIndexProvider.notifier).updateIndex(null);
@@ -238,13 +251,21 @@ class _ActionRingState extends ConsumerState<ActionRing>
 
   void _pollCursorPosition() async {
     if (!mounted) return;
-    if (_showingState != ShowingState.shown && _showingState != ShowingState.showAnim) return;
+    if (_showingState != ShowingState.shown &&
+        _showingState != ShowingState.showAnim) {
+      return;
+    }
 
     final prevSecondaryState = _secondaryKeyState;
-    _secondaryKeyState = GetKeyState(VK_RBUTTON);
+    _secondaryKeyState = ref
+        .read(appPlatformServicesProvider)
+        .getSecondaryActionButtonState();
     final secondaryKeyPressed = _secondaryKeyState != prevSecondaryState;
-    if (secondaryKeyPressed && widget.viewModel.config.seconaryButtonCommand != null) {
-      ref.read(commandExecutorProvider).execute(widget.viewModel.config.seconaryButtonCommand!);
+    if (secondaryKeyPressed &&
+        widget.viewModel.config.seconaryButtonCommand != null) {
+      ref
+          .read(commandExecutorProvider)
+          .execute(widget.viewModel.config.seconaryButtonCommand!);
       return;
     }
 
@@ -265,13 +286,16 @@ class _ActionRingState extends ConsumerState<ActionRing>
 
       if (delta.distanceSquared < config.innerRadius * config.innerRadius) {
         index = null;
-      }
-      else if (delta.distanceSquared > config.outerRadius * config.outerRadius) {
+      } else if (delta.distanceSquared >
+          config.outerRadius * config.outerRadius) {
         index = null;
         _hide();
-      }
-      else {
-        index = _calcIndexFromPos(config.actions.length, _center, localPosition);
+      } else {
+        index = _calcIndexFromPos(
+          config.actions.length,
+          _center,
+          localPosition,
+        );
       }
 
       if (ref.read(hoveredButtonIndexProvider) != index) {
@@ -282,35 +306,31 @@ class _ActionRingState extends ConsumerState<ActionRing>
       _cursorPollTimer?.cancel();
     }
   }
-  
+
   Offset _calcOffset(double radius, int index, int count) {
     double angle = -pi / 2 + (2 * pi / count) * index;
 
-    return Offset(
-        cos(angle) * radius,
-        sin(angle) * radius,
-      );
+    return Offset(cos(angle) * radius, sin(angle) * radius);
   }
-  
+
   int? _calcIndexFromPos(int count, Offset center, Offset pos) {
-      final delta = pos - center;
+    final delta = pos - center;
 
-      if (delta == Offset.zero) {
-          return null;
-      }
+    if (delta == Offset.zero) {
+      return null;
+    }
 
-      final angleStep = 2 * pi / count;
+    final angleStep = 2 * pi / count;
 
-      var angle = atan2(delta.dy, delta.dx) + pi * 0.5;
-      angle += angleStep / 2;
+    var angle = atan2(delta.dy, delta.dx) + pi * 0.5;
+    angle += angleStep / 2;
 
-      if (angle < 0) {
-          angle += 2 * pi;
-      }
-      else if (angle > 2 * pi) {
-          angle -= 2 * pi;
-      }
+    if (angle < 0) {
+      angle += 2 * pi;
+    } else if (angle > 2 * pi) {
+      angle -= 2 * pi;
+    }
 
-      return (angle / angleStep).floor();
+    return (angle / angleStep).floor();
   }
 }

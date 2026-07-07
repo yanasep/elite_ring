@@ -1,5 +1,7 @@
+import 'package:elite_ring/platform/window_candidate.dart';
 
-interface class CommandExecutor {
-  void execute(Map<String, dynamic> args) { }
-  void focusApp(int id) { }
+abstract interface class CommandExecutor {
+  Future<void> execute(Map<String, dynamic> args);
+
+  void focusApp(WindowCandidate window);
 }
