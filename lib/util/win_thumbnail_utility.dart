@@ -6,20 +6,37 @@ import 'package:win32/win32.dart';
 /// DWM API のバインディングを自前定義
 final _dwmapi = DynamicLibrary.open('dwmapi.dll');
 
-final DwmRegisterThumbnail = _dwmapi.lookupFunction<
-    Int32 Function(IntPtr hwndDestination, IntPtr hwndSource, Pointer<UintPtr> phThumbnailId),
-    int Function(int hwndDestination, int hwndSource, Pointer<UintPtr> phThumbnailId)
->('DwmRegisterThumbnail');
+final DwmRegisterThumbnail = _dwmapi
+    .lookupFunction<
+      Int32 Function(
+        IntPtr hwndDestination,
+        IntPtr hwndSource,
+        Pointer<UintPtr> phThumbnailId,
+      ),
+      int Function(
+        int hwndDestination,
+        int hwndSource,
+        Pointer<UintPtr> phThumbnailId,
+      )
+    >('DwmRegisterThumbnail');
 
-final DwmUpdateThumbnailProperties = _dwmapi.lookupFunction<
-    Int32 Function(IntPtr hThumbnailId, Pointer<DWM_THUMBNAIL_PROPERTIES> ptnProperties),
-    int Function(int hThumbnailId, Pointer<DWM_THUMBNAIL_PROPERTIES> ptnProperties)
->('DwmUpdateThumbnailProperties');
+final DwmUpdateThumbnailProperties = _dwmapi
+    .lookupFunction<
+      Int32 Function(
+        IntPtr hThumbnailId,
+        Pointer<DWM_THUMBNAIL_PROPERTIES> ptnProperties,
+      ),
+      int Function(
+        int hThumbnailId,
+        Pointer<DWM_THUMBNAIL_PROPERTIES> ptnProperties,
+      )
+    >('DwmUpdateThumbnailProperties');
 
-final DwmUnregisterThumbnail = _dwmapi.lookupFunction<
-    Int32 Function(IntPtr hThumbnailId),
-    int Function(int hThumbnailId)
->('DwmUnregisterThumbnail');
+final DwmUnregisterThumbnail = _dwmapi
+    .lookupFunction<
+      Int32 Function(IntPtr hThumbnailId),
+      int Function(int hThumbnailId)
+    >('DwmUnregisterThumbnail');
 
 /// DWM_THUMBNAIL_PROPERTIES 構造体定義
 final class DWM_THUMBNAIL_PROPERTIES extends Struct {

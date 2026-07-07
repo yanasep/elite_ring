@@ -18,7 +18,7 @@
 //   AppManager._();
 
 //   Future initAsync() async {
-    
+
 //     WidgetsFlutterBinding.ensureInitialized();
 //     await windowManager.ensureInitialized();
 
@@ -89,7 +89,7 @@
 
 //     return RingSettings(actions: []);
 //   }
-  
+
 //   Future<IconData> _loadIcon(String name) async {
 //     int? codePoint = int.tryParse(name);
 //     if (codePoint != null) {

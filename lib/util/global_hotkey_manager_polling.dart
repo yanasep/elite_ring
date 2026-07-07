@@ -10,7 +10,8 @@ final globalHotKeyManagerPolling = GlobalHotKeyManagerPolling();
 // Polling方式でのホットキー検知。
 // 動作が軽いが、ホットキーの消化(他アプリに送信されないようにする)ができない。
 class GlobalHotKeyManagerPolling {
-  static final GlobalHotKeyManagerPolling _instance = GlobalHotKeyManagerPolling._();
+  static final GlobalHotKeyManagerPolling _instance =
+      GlobalHotKeyManagerPolling._();
   factory GlobalHotKeyManagerPolling() => _instance;
   GlobalHotKeyManagerPolling._();
 
@@ -73,7 +74,7 @@ class GlobalHotKeyManagerPolling {
 class _ComboEntry {
   final List<int> keys;
   final ComboCallback callback;
-  
+
   bool isActive = false;
 
   _ComboEntry(this.keys, this.callback);

@@ -161,7 +161,7 @@ void _hookIsolateEntry(_SpawnData data) {
 
 int _kbHookProc(int nCode, int wParam, int lParam) {
   if (nCode != 0) return CallNextHookEx(_isoHHKKybd, nCode, wParam, lParam);
-  
+
   final vk = Pointer<KBDLLHOOKSTRUCT>.fromAddress(lParam).ref.vkCode;
   if (vk >= 0 && vk < 256) {
     _isoKeyStates[vk] = (wParam == 0x0100 || wParam == 0x0104)

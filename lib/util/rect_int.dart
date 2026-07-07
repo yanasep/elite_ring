@@ -1,4 +1,3 @@
-
 // int型で矩形を扱うためのクラス
 class RectInt {
   final int left;

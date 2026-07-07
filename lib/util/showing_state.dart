@@ -1,3 +1,1 @@
-enum ShowingState {
-  notInitialized, showAnim, shown, hideAnim, hidden
-}
+enum ShowingState { notInitialized, showAnim, shown, hideAnim, hidden }

@@ -15,7 +15,9 @@ int findWindowByClass(String className) {
   return hwnd;
 }
 
-List<int> findWindowsByFilter(bool Function(String className, String exePath) filter) {
+List<int> findWindowsByFilter(
+  bool Function(String className, String exePath) filter,
+) {
   return findWindows((hwnd) => filterByClassAndExe(hwnd, filter));
 }
 
@@ -75,7 +77,12 @@ int _enumWindowProc(int hwnd, int lParam) {
   final pvAttribute = calloc<Int32>();
   final cbAttribute = sizeOf<Int32>();
 
-  final hr = DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, pvAttribute, cbAttribute);
+  final hr = DwmGetWindowAttribute(
+    hwnd,
+    DWMWA_CLOAKED,
+    pvAttribute,
+    cbAttribute,
+  );
   final isCloaked = (hr == S_OK) && (pvAttribute.value != 0);
 
   free(pvAttribute);
@@ -108,7 +115,10 @@ bool isClassName(int hwnd, String targetClassName) {
   return className == targetClassName;
 }
 
-bool filterByClassAndExe(int hwnd, bool Function(String className, String exePath) filter) {
+bool filterByClassAndExe(
+  int hwnd,
+  bool Function(String className, String exePath) filter,
+) {
   // class
   final buffer = wsalloc(MAX_PATH);
   final len = GetClassName(hwnd, buffer, MAX_PATH);
@@ -181,11 +191,15 @@ String getDefaultBrowserExePath() {
   try {
     // const keyPath = r'Software\Microsoft\Windows NT\CurrentVersion';
     // const keyPath = r'Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.htm\UserChoice';
-    const keyPath = r'Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice';
+    const keyPath =
+        r'Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice';
     var key = Registry.openPath(RegistryHive.currentUser, path: keyPath);
     final progId = key.getStringValue('ProgId');
     key.close();
-    key = Registry.openPath(RegistryHive.classesRoot, path: progId! + r'\shell\open\command');
+    key = Registry.openPath(
+      RegistryHive.classesRoot,
+      path: progId! + r'\shell\open\command',
+    );
     var exePath = key.getStringValue('');
     key.close();
 

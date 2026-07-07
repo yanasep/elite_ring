@@ -16,12 +16,7 @@ bool isWindowAnimationEnabled() {
   info.ref.cbSize = sizeOf<ANIMATIONINFO>();
 
   // 現在の設定を取得
-  SystemParametersInfo(
-    SPI_GETANIMATION,
-    info.ref.cbSize,
-    info.cast(),
-    0,
-  );
+  SystemParametersInfo(SPI_GETANIMATION, info.ref.cbSize, info.cast(), 0);
 
   bool enabled = info.ref.iMinAnimate != 0;
 
@@ -35,12 +30,7 @@ void setWindowAnimationEnabled(bool enabled) {
   info.ref.cbSize = sizeOf<ANIMATIONINFO>();
 
   // 現在の設定を取得
-  SystemParametersInfo(
-    SPI_GETANIMATION,
-    info.ref.cbSize,
-    info.cast(),
-    0,
-  );
+  SystemParametersInfo(SPI_GETANIMATION, info.ref.cbSize, info.cast(), 0);
 
   // アニメーション有効/無効を設定
   info.ref.iMinAnimate = enabled ? 1 : 0;

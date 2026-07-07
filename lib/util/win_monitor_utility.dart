@@ -1,4 +1,3 @@
-
 import 'dart:ffi';
 
 import 'package:elite_ring/util/rect_int.dart';
@@ -21,7 +20,10 @@ List<MonitorInfo> getAllMonitors() {
   _monitors = <MonitorInfo>[];
 
   // Pointer.fromFunction の型パラメータに MONITORENUMPROC を指定
-  final callbackPtr = Pointer.fromFunction<MONITORENUMPROC>(_monitorEnumProc, 0);
+  final callbackPtr = Pointer.fromFunction<MONITORENUMPROC>(
+    _monitorEnumProc,
+    0,
+  );
 
   // EnumDisplayMonitors を呼ぶ
   final result = EnumDisplayMonitors(NULL, nullptr, callbackPtr, 0);
@@ -103,7 +105,7 @@ RectInt getMonitorRect(int hwnd) {
   }
 
   debugPrint("getMonitor: Monitor not found");
-  return RectInt(0,0,0,0);
+  return RectInt(0, 0, 0, 0);
 }
 
 /// ウィンドウを指定のモニターに移動
@@ -157,11 +159,12 @@ void moveWindowToMonitor(int hwnd, {required int targetMonitorIndex}) {
 }
 
 void printRect(RectInt rect, String prefix) {
-  debugPrint("$prefix { left: ${rect.left}, top: ${rect.top}, right: ${rect.right}, bottom: ${rect.bottom} }");
+  debugPrint(
+    "$prefix { left: ${rect.left}, top: ${rect.top}, right: ${rect.right}, bottom: ${rect.bottom} }",
+  );
 }
 
-void moveActiveWindowToMonitor({required int targetMonitorIndex})
-{
+void moveActiveWindowToMonitor({required int targetMonitorIndex}) {
   int hwnd = GetActiveWindow();
   final windowMon = getMonitorIndex(hwnd);
 
@@ -176,8 +179,7 @@ void moveActiveWindowToMonitor({required int targetMonitorIndex})
   if (targetMonitorIndex > windowMon) {
     moveRight = true;
     moveCount = targetMonitorIndex - windowMon;
-  }
-  else {
+  } else {
     moveRight = false;
     moveCount = windowMon - targetMonitorIndex;
   }
@@ -188,9 +190,8 @@ void moveActiveWindowToMonitor({required int targetMonitorIndex})
 /// アクティブWindowを隣のモニターに移動させる (Win + Shift + Arrow を送信する)
 /// うまくいかない (権限的な問題？)
 void moveActiveWindowToNextMonitor({required bool moveRight, int count = 1}) {
-
   if (count == 0) return;
-  
+
   // 入力構造体を確保
   int inputLen = 4 + count * 2;
   final inputs = calloc<INPUT>(inputLen);
@@ -234,8 +235,7 @@ void moveActiveWindowToNextMonitor({required bool moveRight, int count = 1}) {
 
   if (result == 0) {
     debugPrint("SendInput failed: ${GetLastError()}");
-  }
-  else {
+  } else {
     debugPrint("SendInput succeeded $count");
   }
 }

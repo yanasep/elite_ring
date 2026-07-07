@@ -3,16 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class CenterIcon extends ConsumerWidget {
-
   const CenterIcon({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    
     final executedIndex = ref.watch(executedButtonIndexProvider);
     final hoveredIndex = ref.watch(hoveredButtonIndexProvider);
     bool isHovered = hoveredIndex == null;
-    
+
     return Transform.translate(
       offset: Offset.zero,
       child: AnimatedOpacity(
@@ -31,7 +29,10 @@ class CenterIcon extends ConsumerWidget {
             boxShadow: [
               if (isHovered)
                 const BoxShadow(
-                    color: Color.fromARGB(180, 124, 124, 124), blurRadius: 5, spreadRadius: 1),
+                  color: Color.fromARGB(180, 124, 124, 124),
+                  blurRadius: 5,
+                  spreadRadius: 1,
+                ),
             ],
           ),
           child: _createIconWidget(24),
@@ -42,10 +43,6 @@ class CenterIcon extends ConsumerWidget {
 
   Widget _createIconWidget(double? size) {
     final color = Colors.white;
-    return Icon(
-        Icons.close,
-        color: color,
-        size: size,
-      );
+    return Icon(Icons.close, color: color, size: size);
   }
 }
