@@ -236,7 +236,7 @@ int _enumWindowsProc(int hwnd, int lParam) {
   calloc.free(pidPtr);
 
   if (pid == _pidTargetPid && IsWindowVisible(hwnd) != 0) {
-    _pidTargetPid = hwnd;
+    _pidFoundHwnd = hwnd;
     return FALSE; // 停止
   }
   return TRUE; // 続行

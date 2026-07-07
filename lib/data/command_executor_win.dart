@@ -64,29 +64,7 @@ class CommandExecutorWindows implements CommandExecutor {
     if (!Platform.isWindows) throw Exception();
 
     final mouseMonitorIndex = getMouseMonitorIndex();
-
-    final targetClass = command.targetClass;
-    final targetExe = command.targetExe;
-    final hwnds = findWindowsByFilter((className, exePath) {
-      if (targetClass != null && className != targetClass) return false;
-      if (targetExe != null &&
-          p.basename(exePath.toLowerCase()) !=
-              p.basename(targetExe.toLowerCase())) {
-        return false;
-      }
-
-      for (final excludeClass in command.excludeClasses) {
-        if (className == excludeClass) return false;
-      }
-      for (final excludeExe in command.excludeExes) {
-        if (p.basename(exePath.toLowerCase()) ==
-            p.basename(excludeExe.toLowerCase())) {
-          return false;
-        }
-      }
-
-      return true;
-    });
+    final hwnds = _findAppWindows(command);
 
     if (hwnds.length == 1 && !command.forceShowSelector) {
       final hwnd = hwnds[0];
@@ -106,7 +84,7 @@ class CommandExecutorWindows implements CommandExecutor {
           // workingDirectory: p.dirname(runTarget),
           mode: ProcessStartMode.detached,
         );
-        final hwnd = await waitForProcessHwnd(process.pid);
+        final hwnd = await _waitForLaunchedWindow(process.pid, command);
         if (hwnd != 0) {
           moveWindowToMonitor(hwnd, targetMonitorIndex: mouseMonitorIndex);
         }
@@ -114,8 +92,80 @@ class CommandExecutorWindows implements CommandExecutor {
     }
   }
 
+  List<int> _findAppWindows(AppCommandConfig command) {
+    return findWindowsByFilter((className, exePath) {
+      return _matchesAppWindow(command, className, exePath);
+    });
+  }
+
+  bool _matchesAppWindow(
+    AppCommandConfig command,
+    String className,
+    String exePath,
+  ) {
+    final targetClass = command.targetClass;
+    if (targetClass != null && className != targetClass) return false;
+
+    final targetExe = command.targetExe;
+    if (targetExe != null &&
+        p.basename(exePath.toLowerCase()) !=
+            p.basename(targetExe.toLowerCase())) {
+      return false;
+    }
+
+    for (final excludeClass in command.excludeClasses) {
+      if (className == excludeClass) return false;
+    }
+    for (final excludeExe in command.excludeExes) {
+      if (p.basename(exePath.toLowerCase()) ==
+          p.basename(excludeExe.toLowerCase())) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
   void _selectWindow(List<int> hwnds) {
     _selectWindows([for (final hwnd in hwnds) WindowCandidate(id: hwnd)]);
+  }
+
+  Future<int> _waitForLaunchedWindow(
+    int pid,
+    AppCommandConfig command, {
+    Duration timeout = const Duration(seconds: 10),
+  }) async {
+    final stopwatch = Stopwatch()..start();
+
+    while (stopwatch.elapsed < timeout) {
+      if (_hasWindowMatchCriteria(command)) {
+        final hwnds = _findAppWindows(command);
+        if (hwnds.isNotEmpty) {
+          final hwnd = hwnds.first;
+          debugPrint(
+            'Found launched window by app filter: 0x${hwnd.toRadixString(16)}',
+          );
+          return hwnd;
+        }
+      }
+
+      final hwnd = findWindowForPid(pid);
+      if (hwnd != 0) {
+        debugPrint(
+          'Found launched window by process id: 0x${hwnd.toRadixString(16)}',
+        );
+        return hwnd;
+      }
+
+      await Future.delayed(const Duration(milliseconds: 200));
+    }
+
+    debugPrint('wait window timeout');
+    return 0;
+  }
+
+  bool _hasWindowMatchCriteria(AppCommandConfig command) {
+    return command.targetClass != null || command.targetExe != null;
   }
 
   /// 指定プロセスのwindowが取得できるまで待つ
