@@ -84,6 +84,22 @@ final windowSelectorWindowsProvider =
       WindowSelectorWindowsNotifier.new,
     );
 
+class WindowSelectorDestinationNotifier extends Notifier<Object?> {
+  @override
+  Object? build() {
+    return null;
+  }
+
+  void updateValue(Object destinationId) {
+    state = destinationId;
+  }
+}
+
+final windowSelectorDestinationProvider =
+    NotifierProvider<WindowSelectorDestinationNotifier, Object?>(
+      WindowSelectorDestinationNotifier.new,
+    );
+
 final appPlatformServicesProvider = Provider<AppPlatformServices>((ref) {
   return createAppPlatformServices();
 });

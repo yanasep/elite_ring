@@ -7,6 +7,7 @@ import 'package:elite_ring/platform/window_candidate.dart';
 import 'package:elite_ring/platform/windows/windows_thumbnail_grid.dart';
 import 'package:elite_ring/util/global_hotkey_manager.dart';
 import 'package:flutter/widgets.dart';
+import 'package:screen_retriever/screen_retriever.dart';
 import 'package:system_tray/system_tray.dart';
 import 'package:win32/win32.dart';
 import 'package:win_toast/win_toast.dart';
@@ -77,6 +78,23 @@ final class WindowsPlatformServices implements AppPlatformServices {
   @override
   int getSecondaryActionButtonState() {
     return GetKeyState(VK_RBUTTON);
+  }
+
+  @override
+  Future<bool> isOverlayWindowVisible() {
+    return windowManager.isVisible();
+  }
+
+  @override
+  Future<Offset> getCursorPositionInOverlayWindow() async {
+    final results = await Future.wait([
+      screenRetriever.getCursorScreenPoint(),
+      windowManager.getPosition(),
+    ]);
+
+    final cursorGlobal = results[0];
+    final windowPosition = results[1];
+    return cursorGlobal - windowPosition;
   }
 
   @override

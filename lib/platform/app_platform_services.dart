@@ -22,6 +22,10 @@ abstract interface class AppPlatformServices {
 
   int getSecondaryActionButtonState();
 
+  Future<bool> isOverlayWindowVisible();
+
+  Future<Offset> getCursorPositionInOverlayWindow();
+
   CommandExecutor createCommandExecutor({
     required WindowSelectionHandler selectWindows,
   });

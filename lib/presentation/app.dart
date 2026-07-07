@@ -1,0 +1,103 @@
+import 'dart:async';
+
+import 'package:elite_ring/application/app_lifecycle_controller.dart';
+import 'package:elite_ring/application/window_display_controller.dart';
+import 'package:elite_ring/data/providers.dart';
+import 'package:elite_ring/data/settings_repository.dart';
+import 'package:elite_ring/presentation/action_ring.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+class EliteRingApp extends ConsumerStatefulWidget {
+  const EliteRingApp({super.key});
+
+  @override
+  ConsumerState<EliteRingApp> createState() {
+    return _EliteRingAppState();
+  }
+}
+
+class _EliteRingAppState extends ConsumerState<EliteRingApp> {
+  @override
+  void initState() {
+    super.initState();
+    unawaited(ref.read(appLifecycleControllerProvider).initialize(ref));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen<WindowDisplayState>(windowDisplayStateProvider, (
+      previous,
+      next,
+    ) {
+      unawaited(
+        ref
+            .read(windowDisplayControllerProvider)
+            .applyStateChange(ref: ref, previous: previous, next: next),
+      );
+    });
+
+    final asyncConfig = ref.watch(configRepositoryProvider);
+    final windowSelectorWindows = ref.watch(windowSelectorWindowsProvider);
+    final windowSelectorDestination = ref.watch(
+      windowSelectorDestinationProvider,
+    );
+    final canStartAnimation = ref.watch(canStartGridAnimationProvider);
+    final platformServices = ref.watch(appPlatformServicesProvider);
+
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Stack(
+          children: [
+            asyncConfig.when(
+              loading: () => const _LoadingWidget(),
+              error: (err, stack) => Container(
+                color: Colors.white,
+                child: Text(
+                  err.toString(),
+                  style: const TextStyle(fontSize: 14),
+                ),
+              ),
+              data: (config) =>
+                  ActionRing(viewModel: ActionRingViewModel(config: config)),
+            ),
+            if (windowSelectorWindows != null &&
+                windowSelectorDestination != null)
+              platformServices.buildWindowSelector(
+                windows: windowSelectorWindows,
+                destinationId: windowSelectorDestination,
+                onSelect: (window) {
+                  ref.read(commandExecutorProvider).focusApp(window);
+                  ref.read(windowSelectorWindowsProvider.notifier).hide();
+                },
+                onBackgroundTap: () {
+                  ref.read(windowSelectorWindowsProvider.notifier).hide();
+                },
+                canStartAnimation: canStartAnimation,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LoadingWidget extends StatelessWidget {
+  const _LoadingWidget();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      backgroundColor: Colors.transparent,
+      body: Center(
+        child: SizedBox(
+          width: 50,
+          height: 50,
+          child: CircularProgressIndicator(strokeWidth: 7.0),
+        ),
+      ),
+    );
+  }
+}

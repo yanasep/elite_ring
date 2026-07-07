@@ -7,8 +7,6 @@ import 'package:elite_ring/presentation/center_icon.dart';
 import 'package:elite_ring/util/showing_state.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:screen_retriever/screen_retriever.dart';
-import 'package:window_manager/window_manager.dart';
 
 class ActionRingViewModel {
   final RingConfig config;
@@ -28,7 +26,7 @@ class ActionRing extends ConsumerStatefulWidget {
 }
 
 class _ActionRingState extends ConsumerState<ActionRing>
-    with TickerProviderStateMixin, WindowListener {
+    with TickerProviderStateMixin {
   Offset _center = Offset.zero;
   late AnimationController _controller;
   late AnimationController _executionController;
@@ -47,8 +45,6 @@ class _ActionRingState extends ConsumerState<ActionRing>
       vsync: this,
       duration: const Duration(milliseconds: 400),
     );
-
-    windowManager.addListener(this);
 
     // ウィジェット中央を基準に
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -139,7 +135,6 @@ class _ActionRingState extends ConsumerState<ActionRing>
     _cursorPollTimer?.cancel();
     _executionController.dispose();
     _controller.dispose();
-    windowManager.removeListener(this);
     super.dispose();
   }
 
@@ -218,7 +213,9 @@ class _ActionRingState extends ConsumerState<ActionRing>
     }
 
     _showingState = ShowingState.hideAnim;
-    bool isVisible = await windowManager.isVisible();
+    bool isVisible = await ref
+        .read(appPlatformServicesProvider)
+        .isOverlayWindowVisible();
     if (_showingState != ShowingState.hideAnim) return;
     if (isVisible) {
       if (executed) {
@@ -270,15 +267,9 @@ class _ActionRingState extends ConsumerState<ActionRing>
     }
 
     try {
-      final results = await Future.wait([
-        screenRetriever.getCursorScreenPoint(),
-        windowManager.getPosition(),
-      ]);
-
-      final cursorGlobal = results[0];
-      final windowPosition = results[1];
-
-      final localPosition = cursorGlobal - windowPosition;
+      final localPosition = await ref
+          .read(appPlatformServicesProvider)
+          .getCursorPositionInOverlayWindow();
 
       final config = widget.viewModel.config;
       final delta = localPosition - _center;
