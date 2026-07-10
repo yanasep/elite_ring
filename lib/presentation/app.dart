@@ -39,6 +39,7 @@ class _EliteRingAppState extends ConsumerState<EliteRingApp> {
 
     final asyncConfig = ref.watch(configRepositoryProvider);
     final windowSelectorWindows = ref.watch(windowSelectorWindowsProvider);
+    final isWindowSelectorVisible = windowSelectorWindows != null;
     final windowSelectorDestination = ref.watch(
       windowSelectorDestinationProvider,
     );
@@ -51,17 +52,20 @@ class _EliteRingAppState extends ConsumerState<EliteRingApp> {
         backgroundColor: Colors.transparent,
         body: Stack(
           children: [
-            asyncConfig.when(
-              loading: () => const _LoadingWidget(),
-              error: (err, stack) => Container(
-                color: Colors.white,
-                child: Text(
-                  err.toString(),
-                  style: const TextStyle(fontSize: 14),
+            Offstage(
+              offstage: isWindowSelectorVisible,
+              child: asyncConfig.when(
+                loading: () => const _LoadingWidget(),
+                error: (err, stack) => Container(
+                  color: Colors.white,
+                  child: Text(
+                    err.toString(),
+                    style: const TextStyle(fontSize: 14),
+                  ),
                 ),
+                data: (config) =>
+                    ActionRing(viewModel: ActionRingViewModel(config: config)),
               ),
-              data: (config) =>
-                  ActionRing(viewModel: ActionRingViewModel(config: config)),
             ),
             if (windowSelectorWindows != null &&
                 windowSelectorDestination != null)

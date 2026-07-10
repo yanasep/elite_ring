@@ -28,7 +28,7 @@ final class WindowDisplayController {
         await _showRing();
         break;
       case WindowDisplayState.grid:
-        await _showGrid(ref);
+        await _showGrid(ref, previous);
         break;
     }
   }
@@ -69,7 +69,13 @@ final class WindowDisplayController {
     await windowManager.focus();
   }
 
-  Future<void> _showGrid(WidgetRef ref) async {
+  Future<void> _showGrid(WidgetRef ref, WindowDisplayState? previous) async {
+    ref.read(canStartGridAnimationProvider.notifier).updateValue(false);
+    if (previous == WindowDisplayState.ring) {
+      await windowManager.setIgnoreMouseEvents(true);
+      await windowManager.hide();
+    }
+
     final targetDisplay = await _displayContainingCursor();
 
     await _unmaximizeIfNeeded();
@@ -80,6 +86,7 @@ final class WindowDisplayController {
       targetDisplay.visibleSize ?? const Size(1280, 720),
     );
     await windowManager.show();
+    await windowManager.setIgnoreMouseEvents(false);
     await windowManager.focus();
     ref.read(canStartGridAnimationProvider.notifier).updateValue(true);
   }
