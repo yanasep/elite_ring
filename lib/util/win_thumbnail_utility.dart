@@ -38,6 +38,20 @@ final DwmUnregisterThumbnail = _dwmapi
       int Function(int hThumbnailId)
     >('DwmUnregisterThumbnail');
 
+final DwmQueryThumbnailSourceSize = _dwmapi
+    .lookupFunction<
+      Int32 Function(IntPtr hThumbnailId, Pointer<DWM_SIZE> pSize),
+      int Function(int hThumbnailId, Pointer<DWM_SIZE> pSize)
+    >('DwmQueryThumbnailSourceSize');
+
+final class DWM_SIZE extends Struct {
+  @Int32()
+  external int cx;
+
+  @Int32()
+  external int cy;
+}
+
 /// DWM_THUMBNAIL_PROPERTIES 構造体定義
 final class DWM_THUMBNAIL_PROPERTIES extends Struct {
   @Uint32()

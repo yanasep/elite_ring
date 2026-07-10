@@ -196,8 +196,6 @@ class _WindowsThumbnailGridState extends State<WindowsThumbnailGrid> {
                       children: List.generate(windows.length, (i) {
                         final window = windows[i];
                         final hwnd = _hwndOf(window);
-                        final sourceRect = getWinRect(hwnd);
-                        final scale = itemHeight / sourceRect.height;
                         return ThumbnailCard(
                           key: _cardKeys[i],
                           hwnd: hwnd,
@@ -222,7 +220,6 @@ class _WindowsThumbnailGridState extends State<WindowsThumbnailGrid> {
                               }
                             }
                           },
-                          width: sourceRect.width * scale,
                           height: itemHeight.toDouble(),
                         );
                       }),
@@ -246,7 +243,6 @@ class ThumbnailCard extends StatefulWidget {
   final int destinationHwnd;
   final void Function(int hwnd) onSelect;
   final void Function(int hwnd) onClose;
-  final double width;
   final double height;
 
   const ThumbnailCard({
@@ -255,7 +251,6 @@ class ThumbnailCard extends StatefulWidget {
     required this.destinationHwnd,
     required this.onSelect,
     required this.onClose,
-    required this.width,
     required this.height,
   });
 
@@ -267,6 +262,7 @@ class _ThumbnailCardState extends State<ThumbnailCard>
     with SingleTickerProviderStateMixin {
   late final _NativeThumbnailHost _nativeHost;
   late final Pointer<RECT> _rec;
+  late final double _thumbnailWidth;
   final key = GlobalKey();
   bool _isCallbackScheduled = false;
   bool _isHovered = false;
@@ -282,6 +278,7 @@ class _ThumbnailCardState extends State<ThumbnailCard>
       sourceHwnd: widget.hwnd,
     );
     _nativeHost.register();
+    _thumbnailWidth = _calculateThumbnailWidth();
     _rec = calloc<RECT>();
 
     _animationController = AnimationController(
@@ -328,7 +325,7 @@ class _ThumbnailCardState extends State<ThumbnailCard>
 
     if (_slideAnimation == null) {
       // アニメーションが準備できるまで、同じサイズの透明なボックスを表示してレイアウトを維持
-      return SizedBox(width: widget.width, height: widget.height + 38);
+      return SizedBox(width: _thumbnailWidth, height: widget.height + 38);
     }
 
     return SlideTransition(
@@ -339,7 +336,7 @@ class _ThumbnailCardState extends State<ThumbnailCard>
           onEnter: (_) => setState(() => _isHovered = true),
           onExit: (_) => setState(() => _isHovered = false),
           child: SizedBox(
-            width: widget.width,
+            width: _thumbnailWidth,
             child: Column(
               children: [
                 Container(
@@ -445,6 +442,24 @@ class _ThumbnailCardState extends State<ThumbnailCard>
 
     _nativeHost.updateDestination(rect);
   }
+
+  double _calculateThumbnailWidth() {
+    final sourceSize = _nativeHost.querySourceSize() ?? _queryWindowRectSize();
+    if (sourceSize == null || sourceSize.height <= 0) {
+      return widget.height;
+    }
+
+    return widget.height * sourceSize.width / sourceSize.height;
+  }
+
+  ({int width, int height})? _queryWindowRectSize() {
+    final sourceRect = getWinRect(widget.hwnd);
+    if (sourceRect.width <= 0 || sourceRect.height <= 0) {
+      return null;
+    }
+
+    return (width: sourceRect.width, height: sourceRect.height);
+  }
 }
 
 /// Win32のDWMサムネイル制御クラス
@@ -491,6 +506,27 @@ class _NativeThumbnailHost {
       debugPrint("DwmUpdateThumbnailProperties failed: $hr");
     }
     calloc.free(props);
+  }
+
+  ({int width, int height})? querySourceSize() {
+    if (!_registered) return null;
+
+    final sourceSize = calloc<DWM_SIZE>();
+    final hr = DwmQueryThumbnailSourceSize(_thumbHandle, sourceSize);
+    if (hr != S_OK) {
+      calloc.free(sourceSize);
+      debugPrint("DwmQueryThumbnailSourceSize failed: $hr");
+      return null;
+    }
+
+    final result = (width: sourceSize.ref.cx, height: sourceSize.ref.cy);
+    calloc.free(sourceSize);
+
+    if (result.width <= 0 || result.height <= 0) {
+      return null;
+    }
+
+    return result;
   }
 
   void setOpacity(int opacity) {
