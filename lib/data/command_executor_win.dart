@@ -11,6 +11,16 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 class CommandExecutorWindows implements CommandExecutor {
+  static const _launchFailureTitle = 'Application launch failed';
+  static const _emptyLaunchTargetMessage =
+      'No launch target configured.';
+  static const _applicationNotFoundMessage =
+      'Application not found.';
+  static const _windowNotFoundMessage =
+      'The application started, but its window could not be found.';
+  static const _applicationStartFailedMessage =
+      'The application could not be started.';
+
   final WindowSelectionHandler _selectWindows;
 
   CommandExecutorWindows({required WindowSelectionHandler selectWindows})
@@ -64,7 +74,9 @@ class CommandExecutorWindows implements CommandExecutor {
     if (!Platform.isWindows) throw Exception();
 
     final mouseMonitorIndex = getMouseMonitorIndex();
-    final hwnds = _findAppWindows(command);
+    final hwnds = _hasWindowMatchCriteria(command)
+        ? _findAppWindows(command)
+        : const <int>[];
 
     if (hwnds.length == 1 && !command.forceShowSelector) {
       final hwnd = hwnds[0];
@@ -76,20 +88,48 @@ class CommandExecutorWindows implements CommandExecutor {
     } else {
       // No existing window found, run a new process
       debugPrint("Window not found. Running a new process.");
-      final runTarget = command.runTarget;
-      if (runTarget != null) {
-        final process = await Process.start(
+      final runTarget = command.runTarget?.trim();
+      if (runTarget == null || runTarget.isEmpty) {
+        await _showLaunchFailure(_emptyLaunchTargetMessage);
+        return;
+      }
+
+      late final Process process;
+      try {
+        process = await Process.start(
           runTarget,
           [],
           // workingDirectory: p.dirname(runTarget),
           mode: ProcessStartMode.detached,
         );
-        final hwnd = await _waitForLaunchedWindow(process.pid, command);
-        if (hwnd != 0) {
-          moveWindowToMonitor(hwnd, targetMonitorIndex: mouseMonitorIndex);
-        }
+      } on ProcessException catch (error) {
+        debugPrint('Failed to start application: $error');
+        final message = _isApplicationNotFound(error)
+            ? _applicationNotFoundMessage
+            : _applicationStartFailedMessage;
+        await _showLaunchFailure(message);
+        return;
       }
+
+      final hwnd = await _waitForLaunchedWindow(process.pid, command);
+      if (hwnd == 0) {
+        await _showLaunchFailure(_windowNotFoundMessage);
+        return;
+      }
+
+      moveWindowToMonitor(hwnd, targetMonitorIndex: mouseMonitorIndex);
     }
+  }
+
+  Future<void> _showLaunchFailure(String message) {
+    return showToast(_launchFailureTitle, message);
+  }
+
+  bool _isApplicationNotFound(ProcessException error) {
+    const fileNotFoundError = 2;
+    const pathNotFoundError = 3;
+    return error.errorCode == fileNotFoundError ||
+        error.errorCode == pathNotFoundError;
   }
 
   List<int> _findAppWindows(AppCommandConfig command) {
@@ -165,8 +205,10 @@ class CommandExecutorWindows implements CommandExecutor {
   }
 
   bool _hasWindowMatchCriteria(AppCommandConfig command) {
-    return command.targetClass != null || command.targetExe != null;
+    return _hasText(command.targetClass) || _hasText(command.targetExe);
   }
+
+  bool _hasText(String? value) => value != null && value.trim().isNotEmpty;
 
   /// 指定プロセスのwindowが取得できるまで待つ
   Future<int> waitForProcessHwnd(
