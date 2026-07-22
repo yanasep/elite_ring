@@ -139,6 +139,10 @@ class _ActionButtonState extends ConsumerState<ActionButton> {
       return FutureBuilder<bool>(
         future: _fileExistsFuture,
         builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const SizedBox.shrink();
+          }
+
           if (snapshot.data != true) {
             return Icon(Icons.error, color: color, size: size);
           }
