@@ -74,9 +74,7 @@ class CommandExecutorWindows implements CommandExecutor {
     if (!Platform.isWindows) throw Exception();
 
     final mouseMonitorIndex = getMouseMonitorIndex();
-    final hwnds = _hasWindowMatchCriteria(command)
-        ? _findAppWindows(command)
-        : const <int>[];
+    final hwnds = _findAppWindows(command);
 
     if (hwnds.length == 1 && !command.forceShowSelector) {
       final hwnd = hwnds[0];
