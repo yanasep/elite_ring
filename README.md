@@ -5,6 +5,9 @@ focuses or starts applications.
 
 Currently, only Windows is supported. A Mac version is planned for a future update.
 
+<img width="481" height="454" alt="capture_ring" src="https://github.com/user-attachments/assets/9c403424-b3e1-483e-8d89-df4fbe6279e1" />
+<img width="960" height="540" alt="selector" src="https://github.com/user-attachments/assets/366c85cd-bbc4-45a0-9800-3130d2f65573" />
+
 ## Configuration File
 
 Elite Ring loads its settings from:
