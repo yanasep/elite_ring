@@ -149,6 +149,7 @@ class AppCommandConfig extends CommandConfig {
   final List<String> excludeClasses;
   final List<String> excludeExes;
   final bool forceShowSelector;
+  final RunTargetType? runTargetType;
   final String? runTarget;
 
   const AppCommandConfig({
@@ -157,17 +158,22 @@ class AppCommandConfig extends CommandConfig {
     this.excludeClasses = const [],
     this.excludeExes = const [],
     this.forceShowSelector = false,
+    this.runTargetType,
     this.runTarget,
   });
 
   factory AppCommandConfig.fromJson(Map<String, dynamic> json) {
+    final runTargetType = RunTargetType.fromJson(json['run_target_type']);
+    final runTarget = json['run_target'] as String?;
+
     return AppCommandConfig(
       targetClass: json['class'] as String?,
       targetExe: json['exe'] as String?,
       excludeClasses: _stringListFromJson(json['excludeClasses']),
       excludeExes: _stringListFromJson(json['excludeExes']),
       forceShowSelector: json['forceShowSelector'] as bool? ?? false,
-      runTarget: json['run_target'] as String?,
+      runTargetType: runTargetType,
+      runTarget: runTarget,
     );
   }
 
@@ -181,8 +187,28 @@ class AppCommandConfig extends CommandConfig {
       excludeClasses: excludeClasses.map(replace).toList(),
       excludeExes: excludeExes.map(replace).toList(),
       forceShowSelector: forceShowSelector,
+      runTargetType: runTargetType,
       runTarget: _replaceNullable(runTarget, replace),
     );
+  }
+}
+
+enum RunTargetType {
+  exe,
+  command,
+  appId,
+  invalid;
+
+  static RunTargetType? fromJson(Object? value) {
+    if (value == null) return null;
+
+    return switch (value.toString().trim().toLowerCase()) {
+      '' => null,
+      'exe' => RunTargetType.exe,
+      'command' => RunTargetType.command,
+      'appid' => RunTargetType.appId,
+      _ => RunTargetType.invalid,
+    };
   }
 }
 

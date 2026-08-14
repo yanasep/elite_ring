@@ -19,6 +19,7 @@ void main() {
       'excludeClasses': ['Shell_TrayWnd'],
       'excludeExes': ['Code.exe'],
       'forceShowSelector': true,
+      'run_target_type': 'EXE',
       'run_target': r'C:\Program Files\Google\Chrome\Application\chrome.exe',
     });
 
@@ -30,7 +31,51 @@ void main() {
     expect(appCommand.excludeClasses, ['Shell_TrayWnd']);
     expect(appCommand.excludeExes, ['Code.exe']);
     expect(appCommand.forceShowSelector, isTrue);
+    expect(appCommand.runTargetType, RunTargetType.exe);
     expect(appCommand.runTarget, endsWith('chrome.exe'));
+  });
+
+  test('RunTargetType parsing is case insensitive', () {
+    const cases = [
+      ('exe', RunTargetType.exe),
+      ('COMMAND', RunTargetType.command),
+      ('AppId', RunTargetType.appId),
+      ('appid', RunTargetType.appId),
+    ];
+
+    for (final (value, expected) in cases) {
+      final command = AppCommandConfig.fromJson({
+        'run_target_type': value,
+        'run_target': 'target',
+      });
+
+      expect(command.runTargetType, expected);
+    }
+  });
+
+  test('App commands allow run targets without an explicit type', () {
+    final command = AppCommandConfig.fromJson({'run_target': 'target'});
+
+    expect(command.runTargetType, isNull);
+    expect(command.runTarget, 'target');
+  });
+
+  test('Empty run target types use the default process launch', () {
+    final command = AppCommandConfig.fromJson({
+      'run_target_type': '  ',
+      'run_target': 'target',
+    });
+
+    expect(command.runTargetType, isNull);
+  });
+
+  test('Unknown run target types do not fail the whole configuration', () {
+    final command = AppCommandConfig.fromJson({
+      'run_target_type': 'shortcut',
+      'run_target': 'target',
+    });
+
+    expect(command.runTargetType, RunTargetType.invalid);
   });
 
   test('RingConfig selects actions by modifier key', () {

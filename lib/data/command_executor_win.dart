@@ -4,6 +4,7 @@ import 'package:elite_ring/data/command_executor.dart';
 import 'package:elite_ring/data/settings.dart';
 import 'package:elite_ring/platform/app_platform_services.dart';
 import 'package:elite_ring/platform/window_candidate.dart';
+import 'package:elite_ring/util/win_app_activation_utility.dart';
 import 'package:elite_ring/util/win_monitor_utility.dart';
 import 'package:elite_ring/util/win_toast_utility.dart';
 import 'package:elite_ring/util/win_utility.dart';
@@ -12,14 +13,13 @@ import 'package:path/path.dart' as p;
 
 class CommandExecutorWindows implements CommandExecutor {
   static const _launchFailureTitle = 'Application launch failed';
-  static const _emptyLaunchTargetMessage =
-      'No launch target configured.';
-  static const _applicationNotFoundMessage =
-      'Application not found.';
+  static const _emptyLaunchTargetMessage = 'No launch target configured.';
+  static const _applicationNotFoundMessage = 'Application not found.';
   static const _windowNotFoundMessage =
       'The application started, but its window could not be found.';
   static const _applicationStartFailedMessage =
       'The application could not be started.';
+  static const _invalidLaunchTargetTypeMessage = 'Invalid launch target type.';
 
   final WindowSelectionHandler _selectWindows;
 
@@ -74,7 +74,9 @@ class CommandExecutorWindows implements CommandExecutor {
     if (!Platform.isWindows) throw Exception();
 
     final mouseMonitorIndex = getMouseMonitorIndex();
-    final hwnds = _findAppWindows(command);
+    final hwnds = _hasWindowMatchCriteria(command)
+        ? _findAppWindows(command)
+        : const <int>[];
 
     if (hwnds.length == 1 && !command.forceShowSelector) {
       final hwnd = hwnds[0];
@@ -87,35 +89,57 @@ class CommandExecutorWindows implements CommandExecutor {
       // No existing window found, run a new process
       debugPrint("Window not found. Running a new process.");
       final runTarget = command.runTarget?.trim();
+      final runTargetType = command.runTargetType;
       if (runTarget == null || runTarget.isEmpty) {
         await _showLaunchFailure(_emptyLaunchTargetMessage);
         return;
       }
+      if (runTargetType == RunTargetType.invalid) {
+        await _showLaunchFailure(_invalidLaunchTargetTypeMessage);
+        return;
+      }
 
-      late final Process process;
+      late final int processId;
       try {
-        process = await Process.start(
-          runTarget,
-          [],
-          // workingDirectory: p.dirname(runTarget),
-          mode: ProcessStartMode.detached,
-        );
-      } on ProcessException catch (error) {
+        processId = await _startApplication(runTargetType, runTarget);
+      } catch (error) {
         debugPrint('Failed to start application: $error');
-        final message = _isApplicationNotFound(error)
+        final message =
+            error is ProcessException && _isApplicationNotFound(error)
             ? _applicationNotFoundMessage
             : _applicationStartFailedMessage;
         await _showLaunchFailure(message);
         return;
       }
 
-      final hwnd = await _waitForLaunchedWindow(process.pid, command);
+      final hwnd = await _waitForLaunchedWindow(processId, command);
       if (hwnd == 0) {
         await _showLaunchFailure(_windowNotFoundMessage);
         return;
       }
 
       moveWindowToMonitor(hwnd, targetMonitorIndex: mouseMonitorIndex);
+    }
+  }
+
+  Future<int> _startApplication(
+    RunTargetType? runTargetType,
+    String runTarget,
+  ) async {
+    switch (runTargetType) {
+      case null:
+      case RunTargetType.exe:
+      case RunTargetType.command:
+        final process = await Process.start(
+          runTarget,
+          [],
+          mode: ProcessStartMode.detached,
+        );
+        return process.pid;
+      case RunTargetType.appId:
+        return activateWindowsApplication(runTarget);
+      case RunTargetType.invalid:
+        throw StateError('Invalid launch target type.');
     }
   }
 

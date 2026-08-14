@@ -36,6 +36,7 @@ The current configuration format uses top-level `layers`. Older top-level
           "command": {
             "type": "app",
             "exe": "{browserExe}",
+            "run_target_type": "exe",
             "run_target": "{browserExe}"
           }
         },
@@ -45,7 +46,8 @@ The current configuration format uses top-level `layers`. Older top-level
           "command": {
             "type": "app",
             "exe": "explorer.exe",
-            "run_target": "explorer.exe"
+            "run_target_type": "command",
+            "run_target": "explorer"
           }
         }
       ]
@@ -59,6 +61,7 @@ The current configuration format uses top-level `layers`. Older top-level
           "command": {
             "type": "app",
             "exe": "Code.exe",
+            "run_target_type": "exe",
             "run_target": "C:\\Users\\you\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe"
           }
         }
@@ -68,7 +71,8 @@ The current configuration format uses top-level `layers`. Older top-level
   "secondaryButtonCommand": {
     "type": "app",
     "exe": "WindowsTerminal.exe",
-    "run_target": "wt.exe"
+    "run_target_type": "command",
+    "run_target": "wt"
   }
 }
 ```
@@ -121,6 +125,7 @@ Each action describes one icon in the ring.
   "command": {
     "type": "app",
     "exe": "{browserExe}",
+    "run_target_type": "exe",
     "run_target": "{browserExe}"
   }
 }
@@ -145,6 +150,7 @@ The supported command type is `app`.
   "excludeClasses": ["Shell_TrayWnd"],
   "excludeExes": ["Code.exe"],
   "forceShowSelector": false,
+  "run_target_type": "exe",
   "run_target": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"
 }
 ```
@@ -157,12 +163,40 @@ The supported command type is `app`.
 | `excludeClasses` | array | `[]` | Window classes to exclude from matches. |
 | `excludeExes` | array | `[]` | Executable names or paths to exclude from matches. |
 | `forceShowSelector` | boolean | `false` | Show the window selector even when matching windows exist. |
-| `run_target` | string | `null` | Program to start when no matching window is found. |
+| `run_target_type` | string | `null` | How to start `run_target`: `exe`, `command`, or `appId`. Values are case-insensitive. When omitted, Elite Ring uses direct process execution. |
+| `run_target` | string | `null` | Target to start when no matching window is found. |
 
 When exactly one matching window is found and `forceShowSelector` is `false`,
 Elite Ring focuses that window. When multiple matching windows are found, it
-shows the selector. When no matching window is found, it starts `run_target` if
-one is configured.
+shows the selector. When no matching window is found, it starts `run_target`
+using `run_target_type`. If the type is omitted, Elite Ring falls back to the
+previous direct `Process.start` behavior.
+
+The launch target types are:
+
+| Value | `run_target` value | Behavior |
+| --- | --- | --- |
+| omitted | Executable path or command | Starts the target directly using the previous behavior. |
+| `exe` | Absolute path to an executable | Starts the executable directly. |
+| `command` | Executable command or Windows app execution alias | Resolves and starts the command directly. Arguments are not supported. |
+| `appId` | Windows Application User Model ID | Activates the packaged Windows application. |
+
+For example, a packaged application without an execution alias can use an
+application ID:
+
+```json
+{
+  "type": "app",
+  "exe": "ChatGPT.exe",
+  "run_target_type": "appId",
+  "run_target": "OpenAI.Codex_2p2nqsd0c76g0!App"
+}
+```
+
+`exe` and `class` are still used to find existing windows. `run_target_type`
+and `run_target` only control how the application is started when no matching
+window exists. Omit `run_target` for an action that should only focus an
+existing window. When `run_target_type` is specified, `run_target` is required.
 
 The following placeholders are supported in app command strings:
 
