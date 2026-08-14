@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:ffi/ffi.dart';
 import 'package:flutter/services.dart';
 import 'package:win32/win32.dart';
+import 'package:window_manager/window_manager.dart';
 
 /// メイン：複数サムネイルをグリッド表示
 class WindowsThumbnailGrid extends StatefulWidget {
@@ -29,11 +30,14 @@ class WindowsThumbnailGrid extends StatefulWidget {
   State<WindowsThumbnailGrid> createState() => _WindowsThumbnailGridState();
 }
 
-class _WindowsThumbnailGridState extends State<WindowsThumbnailGrid> {
+class _WindowsThumbnailGridState extends State<WindowsThumbnailGrid>
+    with WindowListener {
   late List<WindowCandidate> _windows;
   late final ScrollController _scrollController;
   late final List<GlobalKey<_ThumbnailCardState>> _cardKeys;
   bool _animationStarted = false;
+  bool _backgroundTapHandled = false;
+  bool _cardSelectionInProgress = false;
   Timer? _windowCheckTimer;
 
   @override
@@ -46,6 +50,7 @@ class _WindowsThumbnailGridState extends State<WindowsThumbnailGrid> {
     );
     _scrollController = ScrollController();
     _scrollController.addListener(_onScroll);
+    windowManager.addListener(this);
 
     // Start periodic window existence check
     _windowCheckTimer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -108,7 +113,25 @@ class _WindowsThumbnailGridState extends State<WindowsThumbnailGrid> {
     _windowCheckTimer?.cancel();
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
+    windowManager.removeListener(this);
     super.dispose();
+  }
+
+  @override
+  void onWindowBlur() {
+    _handleBackgroundTap();
+  }
+
+  void _handleBackgroundTap() {
+    if (_backgroundTapHandled || _cardSelectionInProgress) return;
+    _backgroundTapHandled = true;
+    widget.onBackgroundTap?.call();
+  }
+
+  void _handleSelect(WindowCandidate window) {
+    if (_backgroundTapHandled) return;
+    _cardSelectionInProgress = true;
+    widget.onSelect(window);
   }
 
   void _checkWindowExistence() {
@@ -148,7 +171,7 @@ class _WindowsThumbnailGridState extends State<WindowsThumbnailGrid> {
 
     if (windows.isEmpty) {
       return GestureDetector(
-        onTap: widget.onBackgroundTap,
+        onTap: _handleBackgroundTap,
         child: Container(
           color: Colors.black.withAlpha(178),
           child: const Center(
@@ -166,13 +189,13 @@ class _WindowsThumbnailGridState extends State<WindowsThumbnailGrid> {
       onKeyEvent: (node, event) {
         if (event is KeyDownEvent &&
             event.logicalKey == LogicalKeyboardKey.escape) {
-          widget.onBackgroundTap?.call();
+          _handleBackgroundTap();
           return KeyEventResult.handled;
         }
         return KeyEventResult.ignored;
       },
       child: GestureDetector(
-        onTap: widget.onBackgroundTap,
+        onTap: _handleBackgroundTap,
         child: Container(
           // Add Container here for background
           color: Colors.black.withAlpha(
@@ -200,7 +223,7 @@ class _WindowsThumbnailGridState extends State<WindowsThumbnailGrid> {
                           key: _cardKeys[i],
                           hwnd: hwnd,
                           destinationHwnd: widget.destinationHwnd,
-                          onSelect: (_) => widget.onSelect(window),
+                          onSelect: (_) => _handleSelect(window),
                           onClose: (closedHwnd) async {
                             closeWindow(closedHwnd);
                             // Wait for window to close
