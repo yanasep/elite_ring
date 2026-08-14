@@ -82,7 +82,7 @@ class CommandExecutorWindows implements CommandExecutor {
       final hwnd = hwnds[0];
       bringWindowToFront(hwnd);
       moveWindowToMonitor(hwnd, targetMonitorIndex: mouseMonitorIndex);
-    } else if (hwnds.isNotEmpty) {
+    } else if (hwnds.isNotEmpty || command.forceShowSelector) {
       // Just show the selection UI. The rest is handled by the UI's callback.
       _selectWindow(hwnds);
     } else {
@@ -166,10 +166,15 @@ class CommandExecutorWindows implements CommandExecutor {
     String exePath,
   ) {
     final targetClass = command.targetClass;
-    if (targetClass != null && className != targetClass) return false;
+    if (targetClass != null &&
+        _hasText(targetClass) &&
+        className != targetClass) {
+      return false;
+    }
 
     final targetExe = command.targetExe;
     if (targetExe != null &&
+        _hasText(targetExe) &&
         p.basename(exePath.toLowerCase()) !=
             p.basename(targetExe.toLowerCase())) {
       return false;
@@ -227,7 +232,10 @@ class CommandExecutorWindows implements CommandExecutor {
   }
 
   bool _hasWindowMatchCriteria(AppCommandConfig command) {
-    return _hasText(command.targetClass) || _hasText(command.targetExe);
+    return _hasText(command.targetClass) ||
+        _hasText(command.targetExe) ||
+        command.excludeClasses.any(_hasText) ||
+        command.excludeExes.any(_hasText);
   }
 
   bool _hasText(String? value) => value != null && value.trim().isNotEmpty;
