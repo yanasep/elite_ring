@@ -2,11 +2,11 @@ import 'dart:ffi';
 
 import 'package:elite_ring/util/rect_int.dart';
 import 'package:elite_ring/util/win_animation_utility.dart';
+import 'package:elite_ring/util/win_shell_association_utility.dart';
 import 'package:ffi/ffi.dart';
 import 'package:flutter/material.dart';
-import 'package:win32/win32.dart';
-import 'package:win32_registry/win32_registry.dart';
 import 'package:path/path.dart' as p;
+import 'package:win32/win32.dart';
 
 int findWindowByClass(String className) {
   final windowNamePtr = TEXT(className);
@@ -188,27 +188,15 @@ String getWindowTitle(int hwnd) {
 
 /// デフォルトブラウザのexe名を取得
 String getDefaultBrowserExePath() {
-  try {
-    // const keyPath = r'Software\Microsoft\Windows NT\CurrentVersion';
-    // const keyPath = r'Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.htm\UserChoice';
-    const keyPath =
-        r'Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice';
-    var key = Registry.openPath(RegistryHive.currentUser, path: keyPath);
-    final progId = key.getStringValue('ProgId');
-    key.close();
-    key = Registry.openPath(
-      RegistryHive.classesRoot,
-      path: progId! + r'\shell\open\command',
-    );
-    var exePath = key.getStringValue('');
-    key.close();
-
-    exePath = exePath?.split('"')[1];
-    return exePath!;
-  } catch (e) {
-    debugPrint('Failed to get default browser: $e');
-    return '';
+  for (final protocol in const ['https', 'http']) {
+    try {
+      return queryAssociatedExecutable(protocol);
+    } catch (error) {
+      debugPrint('Failed to get the browser associated with $protocol: $error');
+    }
   }
+
+  return '';
 }
 
 // 一時的に結果を格納する変数
