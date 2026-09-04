@@ -38,6 +38,7 @@ class _WindowsThumbnailGridState extends State<WindowsThumbnailGrid>
   bool _animationStarted = false;
   bool _backgroundTapHandled = false;
   bool _cardSelectionInProgress = false;
+  bool _isWindowBlurListenerRegistered = false;
   Timer? _windowCheckTimer;
 
   @override
@@ -50,7 +51,7 @@ class _WindowsThumbnailGridState extends State<WindowsThumbnailGrid>
     );
     _scrollController = ScrollController();
     _scrollController.addListener(_onScroll);
-    windowManager.addListener(this);
+    _updateWindowBlurListener();
 
     // Start periodic window existence check
     _windowCheckTimer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -67,6 +68,8 @@ class _WindowsThumbnailGridState extends State<WindowsThumbnailGrid>
   @override
   void didUpdateWidget(covariant WindowsThumbnailGrid oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _updateWindowBlurListener();
+
     // canStartAnimationがfalseからtrueに変わった瞬間にアニメーションを開始
     if (widget.canStartAnimation && !oldWidget.canStartAnimation) {
       _startCardAnimations();
@@ -113,13 +116,27 @@ class _WindowsThumbnailGridState extends State<WindowsThumbnailGrid>
     _windowCheckTimer?.cancel();
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
-    windowManager.removeListener(this);
+    if (_isWindowBlurListenerRegistered) {
+      windowManager.removeListener(this);
+    }
     super.dispose();
   }
 
   @override
   void onWindowBlur() {
+    if (!widget.canStartAnimation) return;
     _handleBackgroundTap();
+  }
+
+  void _updateWindowBlurListener() {
+    if (widget.canStartAnimation == _isWindowBlurListenerRegistered) return;
+
+    if (widget.canStartAnimation) {
+      windowManager.addListener(this);
+    } else {
+      windowManager.removeListener(this);
+    }
+    _isWindowBlurListenerRegistered = widget.canStartAnimation;
   }
 
   void _handleBackgroundTap() {
