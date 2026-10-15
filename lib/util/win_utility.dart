@@ -231,22 +231,80 @@ int _enumWindowsProc(int hwnd, int lParam) {
 }
 
 /// 指定ウィンドウをアクティブに
+///
+/// トリガー入力は低レベルフックで握りつぶしているため、このプロセスは
+/// フォアグラウンドロックの条件を満たさないことがある。拒否された場合は
+/// ALTキー入力を注入してロックを解除してから再試行する。
 void bringWindowToFront(int hwnd) {
-  final fgThread = GetWindowThreadProcessId(GetForegroundWindow(), nullptr);
-  final myThread = GetCurrentThreadId();
-
-  // 入力スレッドを一時的に共有
-  AttachThreadInput(myThread, fgThread, TRUE);
-
-  // ウィンドウを前面に表示
   if (IsIconic(hwnd) != 0) ShowWindow(hwnd, SW_RESTORE);
   ShowWindow(hwnd, SW_SHOW);
-  SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
-  // SetForegroundWindow(hwnd);
-  SetFocus(hwnd);
-  SetActiveWindow(hwnd);
 
-  AttachThreadInput(myThread, fgThread, FALSE);
+  if (_trySetForeground(hwnd)) return;
+
+  debugPrint('SetForegroundWindow was refused. Retrying after ALT input.');
+  _injectAltKeyTap();
+  if (_trySetForeground(hwnd)) return;
+
+  debugPrint(
+    'Failed to bring window 0x${hwnd.toRadixString(16)} to front. '
+    'Foreground: 0x${GetForegroundWindow().toRadixString(16)}',
+  );
+}
+
+/// 現在のフォアグラウンドスレッドと入力を共有した上で前面化を試みる
+bool _trySetForeground(int hwnd) {
+  final fgThread = GetWindowThreadProcessId(GetForegroundWindow(), nullptr);
+  final myThread = GetCurrentThreadId();
+  final attached =
+      fgThread != 0 &&
+      fgThread != myThread &&
+      AttachThreadInput(myThread, fgThread, TRUE) != 0;
+
+  try {
+    SetWindowPos(hwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+    SetForegroundWindow(hwnd);
+  } finally {
+    if (attached) AttachThreadInput(myThread, fgThread, FALSE);
+  }
+
+  return _isForegroundSameProcess(hwnd);
+}
+
+/// アプリ側がダイアログ等にフォーカスを移すことがあるため、
+/// hwnd一致ではなくプロセス単位で判定する
+bool _isForegroundSameProcess(int hwnd) {
+  final foreground = GetForegroundWindow();
+  if (foreground == 0) return false;
+  if (foreground == hwnd) return true;
+
+  return using((arena) {
+    final targetPid = arena<Uint32>();
+    final foregroundPid = arena<Uint32>();
+    GetWindowThreadProcessId(hwnd, targetPid);
+    GetWindowThreadProcessId(foreground, foregroundPid);
+    return targetPid.value != 0 && targetPid.value == foregroundPid.value;
+  });
+}
+
+/// ALTキーの押下・解放を注入し、このプロセスを直前の入力元にする
+void _injectAltKeyTap() {
+  // ユーザーがALTを押下中に解放を注入すると、ホットキー判定が崩れる
+  if ((GetAsyncKeyState(VK_MENU) & 0x8000) != 0) return;
+
+  final inputs = calloc<INPUT>(2);
+  try {
+    inputs[0].type = INPUT_KEYBOARD;
+    inputs[0].ki.wVk = VK_MENU;
+    inputs[1].type = INPUT_KEYBOARD;
+    inputs[1].ki.wVk = VK_MENU;
+    inputs[1].ki.dwFlags = KEYEVENTF_KEYUP;
+
+    if (SendInput(2, inputs, sizeOf<INPUT>()) != 2) {
+      debugPrint('SendInput failed: ${GetLastError()}');
+    }
+  } finally {
+    calloc.free(inputs);
+  }
 }
 
 void restoreWithoutAnimation(int hwnd) {
