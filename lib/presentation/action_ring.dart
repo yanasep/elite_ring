@@ -39,6 +39,10 @@ class _ActionRingState extends ConsumerState<ActionRing>
   int _secondaryKeyState = 0;
   ModifierKey? _activeModifierKey;
 
+  /// 直前までHoverしていたボタン。縮小アニメーション中に背面へ潜らないよう、
+  /// Hover中のボタンの1つ手前に描画する。
+  int? _previousHoveredIndex;
+
   @override
   void initState() {
     super.initState();
@@ -68,6 +72,16 @@ class _ActionRingState extends ConsumerState<ActionRing>
     ref.listen(isShowInputNotifierProvider, (_, isShow) {
       _onChangeShowHideInput(isShow);
     });
+    ref.listen(hoveredButtonIndexProvider, (previous, _) {
+      if (previous != null) _previousHoveredIndex = previous;
+    });
+    final paintOrder = _buttonPaintOrder(
+      count: actions.length,
+      frontIndex:
+          ref.watch(executedButtonIndexProvider) ??
+          ref.watch(hoveredButtonIndexProvider),
+      secondIndex: _previousHoveredIndex,
+    );
 
     var result = AnimatedBuilder(
       animation: _controller,
@@ -92,8 +106,10 @@ class _ActionRingState extends ConsumerState<ActionRing>
                 alignment: Alignment.center,
                 children: <Widget>[
                   // アクションボタン
-                  for (int i = 0; i < actions.length; i++)
+                  // 並び替えてもStateがボタンに付いたままになるようkeyを指定
+                  for (final i in paintOrder)
                     ActionButton(
+                      key: ValueKey(i),
                       viewModel: ActionButtonViewModel(
                         index: i,
                         offset: _calcOffset(
@@ -247,6 +263,7 @@ class _ActionRingState extends ConsumerState<ActionRing>
     _executionController.reset();
     ref.read(executedButtonIndexProvider.notifier).updateIndex(null);
     ref.read(hoveredButtonIndexProvider.notifier).updateIndex(null);
+    _previousHoveredIndex = null;
     _showingState = ShowingState.hidden;
     _updateActiveModifierKey(null, force: true);
     ref.read(actionRingVisibleProvider.notifier).hide();
@@ -372,4 +389,27 @@ class _ActionRingState extends ConsumerState<ActionRing>
 
     return (angle / angleStep).floor();
   }
+}
+
+/// Stackに積むボタンのindex順を返す。後ろほど手前に描画される。
+///
+/// [frontIndex] を最前面、[secondIndex] をその1つ手前に置き、
+/// 残りは元の順序を保つ。範囲外のindexは無視する。
+List<int> _buttonPaintOrder({
+  required int count,
+  int? frontIndex,
+  int? secondIndex,
+}) {
+  bool isValid(int? index) => index != null && index >= 0 && index < count;
+
+  final front = isValid(frontIndex) ? frontIndex : null;
+  final second = isValid(secondIndex) && secondIndex != front
+      ? secondIndex
+      : null;
+  return [
+    for (int i = 0; i < count; i++)
+      if (i != front && i != second) i,
+    ?second,
+    ?front,
+  ];
 }
