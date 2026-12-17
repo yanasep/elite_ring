@@ -4,9 +4,15 @@ import 'package:elite_ring/platform/current_platform_services.dart';
 import 'package:elite_ring/platform/window_candidate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-enum WindowDisplayState { hidden, ring, grid }
+enum WindowDisplayState { hidden, ring, grid, settings }
+
+/// Keeps the settings window active independently of the ring hotkey.
+final settingsVisibleProvider = NotifierProvider<IsShowNotifier, bool>(
+  IsShowNotifier.new,
+);
 
 final windowDisplayStateProvider = Provider<WindowDisplayState>((ref) {
+  if (ref.watch(settingsVisibleProvider)) return WindowDisplayState.settings;
   if (ref.watch(windowSelectorWindowsProvider) != null) {
     return WindowDisplayState.grid;
   }
@@ -116,6 +122,7 @@ final commandExecutorProvider = Provider<CommandExecutor>((ref) {
 
 // --- 派生Provider ---
 final isUiVisibleProvider = Provider<bool>((ref) {
+  if (ref.watch(settingsVisibleProvider)) return true;
   final isActionRingVisible = ref.watch(actionRingVisibleProvider);
   final isThumbnailGridVisible =
       ref.watch(windowSelectorWindowsProvider) != null;

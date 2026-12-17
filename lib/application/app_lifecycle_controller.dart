@@ -17,6 +17,7 @@ final class AppLifecycleController {
 
     platformServices.registerActivationHotKey(
       onDown: () {
+        if (ref.read(settingsVisibleProvider)) return;
         ref.read(isShowInputNotifierProvider.notifier).updateValue(true);
       },
       onUp: () {
@@ -25,7 +26,14 @@ final class AppLifecycleController {
     );
 
     await platformServices.initializeTray(
-      onRefresh: () => refresh(ref),
+      onSettings: () {
+        if (ref.read(actionRingVisibleProvider)) return;
+        ref.read(settingsVisibleProvider.notifier).updateValue(true);
+        ref.read(windowSelectorWindowsProvider.notifier).hide();
+      },
+      onRefresh: () {
+        if (!ref.read(settingsVisibleProvider)) refresh(ref);
+      },
       onExit: platformServices.exitApplication,
     );
 

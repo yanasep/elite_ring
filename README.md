@@ -8,6 +8,29 @@ Currently, only Windows is supported. A Mac version is planned for a future upda
 <img width="481" height="454" alt="capture_ring" src="https://github.com/user-attachments/assets/9c403424-b3e1-483e-8d89-df4fbe6279e1" />
 <img width="960" height="540" alt="selector" src="https://github.com/user-attachments/assets/366c85cd-bbc4-45a0-9800-3130d2f65573" />
 
+## Editing actions
+
+Right-click the Elite Ring tray icon, choose **設定**, then open **アクション**.
+
+1. Choose **通常** for the default ring or select Alt, Ctrl, Shift, or Win.
+2. Click **アクションを追加** to add a slot. To edit a slot, click its icon
+   in the preview or its row in the list.
+3. Choose an executable with the folder button or enter a launch target.
+   To only switch to an existing window, choose **自動**, leave **起動先**
+   blank, and enter an executable name or window class. Choose a preset
+   icon or browse for an image.
+4. Click **追加** or **完了**. Drag the handles or use the arrows to order
+   actions clockwise from the top. Use **右クリック** to configure a shared
+   secondary command.
+5. Click **保存** or press Ctrl+S to apply everything together. **キャンセル**
+   discards unsaved changes. The preview never executes a command.
+
+Adding an action to an unconfigured modifier creates a separate layer.
+Choose **通常に戻す** to remove that layer and use the default ring again.
+An explicitly empty layer shows no actions. On an empty ring with both
+cursor thresholds at their default of 10, adding the first action proposes
+an outer radius of 180. Adjust it in **リング** before saving if needed.
+
 ## Configuration File
 
 Elite Ring loads its settings from:
@@ -16,7 +39,9 @@ Elite Ring loads its settings from:
 %USERPROFILE%\Documents\elite_ring\config.json
 ```
 
-Create this file if it does not exist. In JSON strings, escape Windows
+Saving from the settings window creates the file if needed. After editing it
+manually, close the settings window and choose **Refresh** in the tray menu.
+In JSON strings, escape Windows
 backslashes (`C:\\Path\\App.exe`) or use forward slashes.
 
 The current configuration format uses top-level `layers`. Older top-level

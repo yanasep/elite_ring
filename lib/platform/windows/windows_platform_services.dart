@@ -44,6 +44,7 @@ final class WindowsPlatformServices implements AppPlatformServices {
 
   @override
   Future<void> initializeTray({
+    required VoidCallback onSettings,
     required VoidCallback onRefresh,
     required VoidCallback onExit,
   }) async {
@@ -57,6 +58,7 @@ final class WindowsPlatformServices implements AppPlatformServices {
 
     final menu = Menu();
     await menu.buildFrom([
+      MenuItemLabel(label: '設定', onClicked: (_) => onSettings()),
       MenuItemLabel(label: 'Refresh', onClicked: (_) => onRefresh()),
       MenuSeparator(),
       MenuItemLabel(label: 'Exit', onClicked: (_) => onExit()),

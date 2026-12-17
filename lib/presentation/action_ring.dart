@@ -31,7 +31,6 @@ class _ActionRingState extends ConsumerState<ActionRing>
   static const _hideAnimationDuration = Duration(milliseconds: 150);
   static const _layerSwitchAnimationStart = 0.5;
 
-  Offset _center = Offset.zero;
   late AnimationController _controller;
   late AnimationController _executionController;
   ShowingState _showingState = ShowingState.notInitialized;
@@ -54,15 +53,6 @@ class _ActionRingState extends ConsumerState<ActionRing>
       vsync: this,
       duration: const Duration(milliseconds: 400),
     );
-
-    // ウィジェット中央を基準に
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      setState(() {
-        final box = context.findRenderObject() as RenderBox;
-        _center = box.size.center(Offset.zero);
-      });
-    });
   }
 
   @override
@@ -302,7 +292,11 @@ class _ActionRingState extends ConsumerState<ActionRing>
 
       final config = widget.viewModel.config;
       final actions = config.actionsForModifier(_activeModifierKey);
-      final delta = localPosition - _center;
+      if (!mounted) return;
+      final center = (context.findRenderObject() as RenderBox).size.center(
+        Offset.zero,
+      );
+      final delta = localPosition - center;
       int? index;
 
       if (delta.distanceSquared < config.innerRadius * config.innerRadius) {
@@ -314,7 +308,7 @@ class _ActionRingState extends ConsumerState<ActionRing>
       } else if (actions.isEmpty) {
         index = null;
       } else {
-        index = _calcIndexFromPos(actions.length, _center, localPosition);
+        index = _calcIndexFromPos(actions.length, center, localPosition);
       }
 
       if (ref.read(hoveredButtonIndexProvider) != index) {

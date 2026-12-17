@@ -5,6 +5,7 @@ import 'package:elite_ring/application/window_display_controller.dart';
 import 'package:elite_ring/data/providers.dart';
 import 'package:elite_ring/data/settings_repository.dart';
 import 'package:elite_ring/presentation/action_ring.dart';
+import 'package:elite_ring/presentation/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -50,39 +51,48 @@ class _EliteRingAppState extends ConsumerState<EliteRingApp> {
       debugShowCheckedModeBanner: false,
       home: Scaffold(
         backgroundColor: Colors.transparent,
-        body: Stack(
-          children: [
-            Offstage(
-              offstage: isWindowSelectorVisible,
-              child: asyncConfig.when(
-                loading: () => const _LoadingWidget(),
-                error: (err, stack) => Container(
-                  color: Colors.white,
-                  child: Text(
-                    err.toString(),
-                    style: const TextStyle(fontSize: 14),
+        body: ref.watch(settingsVisibleProvider)
+            ? SettingsScreen(
+                config: asyncConfig,
+                onSave: ref.read(configRepositoryProvider.notifier).save,
+                onClose: () => ref
+                    .read(settingsVisibleProvider.notifier)
+                    .updateValue(false),
+              )
+            : Stack(
+                children: [
+                  Offstage(
+                    offstage: isWindowSelectorVisible,
+                    child: asyncConfig.when(
+                      loading: () => const _LoadingWidget(),
+                      error: (err, stack) => Container(
+                        color: Colors.white,
+                        child: Text(
+                          err.toString(),
+                          style: const TextStyle(fontSize: 14),
+                        ),
+                      ),
+                      data: (config) => ActionRing(
+                        viewModel: ActionRingViewModel(config: config),
+                      ),
+                    ),
                   ),
-                ),
-                data: (config) =>
-                    ActionRing(viewModel: ActionRingViewModel(config: config)),
+                  if (windowSelectorWindows != null &&
+                      windowSelectorDestination != null)
+                    platformServices.buildWindowSelector(
+                      windows: windowSelectorWindows,
+                      destinationId: windowSelectorDestination,
+                      onSelect: (window) {
+                        ref.read(commandExecutorProvider).focusApp(window);
+                        ref.read(windowSelectorWindowsProvider.notifier).hide();
+                      },
+                      onBackgroundTap: () {
+                        ref.read(windowSelectorWindowsProvider.notifier).hide();
+                      },
+                      canStartAnimation: canStartAnimation,
+                    ),
+                ],
               ),
-            ),
-            if (windowSelectorWindows != null &&
-                windowSelectorDestination != null)
-              platformServices.buildWindowSelector(
-                windows: windowSelectorWindows,
-                destinationId: windowSelectorDestination,
-                onSelect: (window) {
-                  ref.read(commandExecutorProvider).focusApp(window);
-                  ref.read(windowSelectorWindowsProvider.notifier).hide();
-                },
-                onBackgroundTap: () {
-                  ref.read(windowSelectorWindowsProvider.notifier).hide();
-                },
-                canStartAnimation: canStartAnimation,
-              ),
-          ],
-        ),
       ),
     );
   }

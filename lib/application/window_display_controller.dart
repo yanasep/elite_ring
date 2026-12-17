@@ -21,6 +21,21 @@ final class WindowDisplayController {
     required WindowDisplayState next,
   }) async {
     switch (next) {
+      case WindowDisplayState.settings:
+        await _unmaximizeIfNeeded();
+        final display = await _displayContainingCursor();
+        final area = display.visibleSize ?? const Size(900, 620);
+        final size = Size(area.width.clamp(0, 900), area.height.clamp(0, 620));
+        await windowManager.setSize(size);
+        await windowManager.setPosition(
+          (display.visiblePosition ?? Offset.zero) +
+              area.center(Offset.zero) -
+              size.center(Offset.zero),
+        );
+        await windowManager.show();
+        await windowManager.setIgnoreMouseEvents(false);
+        await windowManager.focus();
+        break;
       case WindowDisplayState.hidden:
         await _hide(ref, previous);
         break;
@@ -39,7 +54,8 @@ final class WindowDisplayController {
 
     // If coming from the grid, hide immediately for responsiveness.
     // Otherwise, delay to prevent flicker when closing the ring.
-    if (previous == WindowDisplayState.grid) {
+    if (previous == WindowDisplayState.grid ||
+        previous == WindowDisplayState.settings) {
       unawaited(windowManager.hide());
       return;
     }

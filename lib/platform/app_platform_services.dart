@@ -15,6 +15,7 @@ abstract interface class AppPlatformServices {
   });
 
   Future<void> initializeTray({
+    required VoidCallback onSettings,
     required VoidCallback onRefresh,
     required VoidCallback onExit,
   });
