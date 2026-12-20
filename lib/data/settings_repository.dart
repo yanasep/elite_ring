@@ -13,26 +13,39 @@ class ConfigRepository extends AsyncNotifier<RingConfig> {
   ConfigRepository({File? file}) : _overrideFile = file;
 
   final File? _overrideFile;
-  Map<String, dynamic> _loaded = {};
 
   @override
-  FutureOr<RingConfig> build() async {
-    await loadSettings();
-    return state.requireValue;
-  }
+  Future<RingConfig> build() => _loadSettingsCore();
 
   Future<void> loadSettings() async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() => _loadSettingsCore());
   }
 
-  Future<Map<String, dynamic>> _read(File file) async => await file.exists()
-      ? jsonDecode(await file.readAsString()) as Map<String, dynamic>
-      : <String, dynamic>{'layers': []};
+  Future<Map<String, dynamic>> _read(
+    File file, {
+    bool allowMissing = true,
+  }) async {
+    try {
+      return jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+    } on PathNotFoundException {
+      if (!allowMissing) rethrow;
+      return {'layers': []};
+    }
+  }
 
-  Future<RingConfig> _loadSettingsCore() async {
-    _loaded = await _read(await configFile());
-    return _parse(_loaded);
+  Future<RingConfig> _loadSettingsCore() async =>
+      _parse(await _read(await configFile()));
+
+  // Keep the last usable ring while an editor is writing incomplete JSON.
+  // A manual refresh or a completed save supersedes an in-flight read.
+  Future<void> _reload(File file, Ref watcher) async {
+    final previous = state;
+    if (previous.isLoading) return;
+    final data = await _read(file, allowMissing: false);
+    if (!watcher.mounted || !ref.mounted || !identical(previous, state)) return;
+    if (jsonEncode(previous.asData?.value.source) == jsonEncode(data)) return;
+    state = AsyncData(_parse(data));
   }
 
   /// Resolves the same file for reading, saving and external editing.
@@ -45,14 +58,14 @@ class ConfigRepository extends AsyncNotifier<RingConfig> {
   /// Commits layout and action edits together before updating the live ring.
   Future<void> save(SettingsDraft draft) async {
     if (!identical(draft.original, state.requireValue)) {
-      throw const FormatException('Configuration changed. Reopen Settings.');
+      throw const FormatException('config.json changed externally.');
     }
     if (!draft.hasValidRange) {
       throw const FormatException('Close distance must exceed the dead zone.');
     }
     final file = await configFile();
     final data = await _read(file);
-    draft.applyTo(data, _loaded);
+    draft.applyTo(data);
     final config = _parse(data);
     await file.parent.create(recursive: true);
     final pending = File('${file.path}.tmp');
@@ -61,7 +74,6 @@ class ConfigRepository extends AsyncNotifier<RingConfig> {
       flush: true,
     );
     await pending.rename(file.path);
-    _loaded = data;
     state = AsyncData(config);
   }
 
@@ -75,6 +87,7 @@ class ConfigRepository extends AsyncNotifier<RingConfig> {
     final secondaryButtonCommand = data['secondaryButtonCommand'];
 
     return RingConfig(
+      source: data,
       layers: layers,
       secondaryButtonCommand: secondaryButtonCommand is Map<String, dynamic>
           ? CommandConfig.fromJson(secondaryButtonCommand)
@@ -87,7 +100,74 @@ class ConfigRepository extends AsyncNotifier<RingConfig> {
   }
 }
 
+/// Shares the last loaded configuration between the ring and its editor.
 final configRepositoryProvider =
-    AsyncNotifierProvider<ConfigRepository, RingConfig>(() {
-      return ConfigRepository();
-    });
+    AsyncNotifierProvider<ConfigRepository, RingConfig>(
+      ConfigRepository.new,
+      // Invalid JSON won't change until the next external save or manual refresh.
+      retry: (count, error) => error is FormatException
+          ? null
+          : ProviderContainer.defaultRetry(count, error),
+    );
+
+/// Watches only while Settings is visible. A warning clears on the next
+/// successful read, even when the file was restored to its previous contents.
+final configWatchProvider = StreamProvider.autoDispose<String?>((ref) async* {
+  final repository = ref.watch(configRepositoryProvider.notifier);
+  if (ref.watch(configRepositoryProvider.select((value) => value.isLoading))) {
+    yield null;
+    return;
+  }
+  final file = await repository.configFile();
+  if (!ref.mounted) return;
+  await for (final _ in _changes(file)) {
+    if (!ref.mounted) return;
+    try {
+      await repository._reload(file, ref);
+      yield null;
+    } on PathNotFoundException {
+      // A first-time user has no file until the first save.
+      yield null;
+    } on FileSystemException {
+      yield 'Could not read config.json.';
+    } on FormatException {
+      yield 'Invalid config.json.';
+    } on TypeError {
+      yield 'Invalid config.json.';
+    }
+  }
+});
+
+// Watch the directory so replacing config.json via rename also triggers a read.
+// Fall back to periodic checks on volumes without notification support.
+Stream<void> _changes(File file) => Stream.multi((events) {
+  Timer? debounce;
+  Timer? fallback;
+  void schedule() {
+    debounce?.cancel();
+    debounce = Timer(const Duration(milliseconds: 200), () => events.add(null));
+  }
+
+  void poll() {
+    fallback ??= Timer.periodic(const Duration(seconds: 1), (_) => schedule());
+  }
+
+  final subscription = file.parent.watch().listen(
+    (event) {
+      if (path.equals(event.path, file.path) ||
+          (event is FileSystemMoveEvent &&
+              path.equals(event.destination ?? '', file.path))) {
+        schedule();
+      }
+    },
+    onError: (Object _) => poll(),
+    onDone: poll,
+  );
+  // Catch edits made since the launcher last read the file.
+  schedule();
+  events.onCancel = () {
+    debounce?.cancel();
+    fallback?.cancel();
+    return subscription.cancel();
+  };
+});

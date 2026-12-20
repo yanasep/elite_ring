@@ -13,7 +13,7 @@ class SettingsDraft {
   SettingsDraft(this.original)
     : secondaryCommand = original.secondaryButtonCommand;
 
-  /// The configuration at the time the editor was opened.
+  /// The most recent disk snapshot compatible with the pending edits.
   final RingConfig original;
 
   /// Only dimensions that have been edited are written back.
@@ -158,11 +158,45 @@ class SettingsDraft {
     }
   }
 
+  /// Carries pending edits over to [next] unless the same fields changed.
+  /// Layer edits are atomic because slot indices refer to the original order.
+  SettingsDraft? rebase(RingConfig next) {
+    final updated = SettingsDraft(next);
+    for (final entry in layout.entries) {
+      final key = entry.key;
+      final value = updated._initialDimensions[key];
+      if (entry.value == value) continue;
+      if (value != _initialDimensions[key]) return null;
+      updated.layout[key] = entry.value;
+    }
+    if (_secondaryChanged &&
+        !_sameCommand(secondaryCommand, next.secondaryButtonCommand)) {
+      if (!_matches(
+        original.source['secondaryButtonCommand'],
+        next.source['secondaryButtonCommand'],
+      )) {
+        return null;
+      }
+      updated.secondaryCommand = secondaryCommand;
+    }
+    for (final MapEntry(key: key, value: slots) in _edits.entries) {
+      final before = _findLayer(original.source['layers'] as List?, key);
+      final after = _findLayer(next.source['layers'] as List?, key);
+      if (!_matches(before?['actions'], after?['actions']) ||
+          (slots == null && !_matches(before, after))) {
+        return null;
+      }
+      updated._edits[key] = slots?.toList();
+    }
+    return updated;
+  }
+
   /// Applies the draft to the latest JSON, preserving unedited fields.
   ///
   /// Slot indices refer to the originally loaded order. Reject concurrent
   /// changes to the same actions instead of attaching data to the wrong slot.
-  void applyTo(Map<String, dynamic> latest, Map<String, dynamic> loaded) {
+  void applyTo(Map<String, dynamic> latest) {
+    final loaded = original.source;
     final updates = {...layout, if (usesInitialDistance) 'outerRadius': 180.0};
     for (final key in updates.keys) {
       _checkUnchanged(loaded[key], latest[key]);
@@ -218,11 +252,12 @@ _Json? _findLayer(List? layers, ModifierKey? key) => layers
     .where((layer) => ModifierKey.fromJson(layer['modifierKey']) == key)
     .firstOrNull;
 
+bool _matches(Object? before, Object? current) =>
+    jsonEncode(before) == jsonEncode(current);
+
 void _checkUnchanged(Object? before, Object? current) {
-  if (jsonEncode(before) != jsonEncode(current)) {
-    throw const FormatException(
-      'config.json changed. Close Settings and select Refresh in the tray.',
-    );
+  if (!_matches(before, current)) {
+    throw const FormatException('config.json changed externally.');
   }
 }
 

@@ -1,4 +1,6 @@
 class RingConfig {
+  /// The disk snapshot used to detect conflicts, including unknown JSON fields.
+  final Map<String, dynamic> source;
   final List<ActionLayerConfig> layers;
   final CommandConfig? secondaryButtonCommand;
   final double radius;
@@ -7,6 +9,7 @@ class RingConfig {
   final double iconSize;
 
   RingConfig({
+    this.source = const {},
     required this.layers,
     this.secondaryButtonCommand,
     double? radius,

@@ -39,6 +39,7 @@ class _EliteRingAppState extends ConsumerState<EliteRingApp> {
     });
 
     final asyncConfig = ref.watch(configRepositoryProvider);
+    final settingsVisible = ref.watch(settingsVisibleProvider);
     final windowSelectorWindows = ref.watch(windowSelectorWindowsProvider);
     final isWindowSelectorVisible = windowSelectorWindows != null;
     final windowSelectorDestination = ref.watch(
@@ -51,9 +52,16 @@ class _EliteRingAppState extends ConsumerState<EliteRingApp> {
       debugShowCheckedModeBanner: false,
       home: Scaffold(
         backgroundColor: Colors.transparent,
-        body: ref.watch(settingsVisibleProvider)
+        body: settingsVisible
             ? SettingsScreen(
                 config: asyncConfig,
+                fileWarning: ref
+                    .watch(configWatchProvider)
+                    .when(
+                      data: (warning) => warning,
+                      loading: () => null,
+                      error: (_, _) => 'Could not monitor config.json.',
+                    ),
                 onOpenConfig: () async {
                   final file = await ref
                       .read(configRepositoryProvider.notifier)

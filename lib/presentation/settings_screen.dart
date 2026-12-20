@@ -15,6 +15,7 @@ class SettingsScreen extends StatelessWidget {
   const SettingsScreen({
     super.key,
     required this.config,
+    this.fileWarning,
     required this.onSave,
     required this.onOpenConfig,
     required this.onClose,
@@ -22,6 +23,9 @@ class SettingsScreen extends StatelessWidget {
 
   /// Configuration loaded from disk.
   final AsyncValue<RingConfig> config;
+
+  /// Temporary error while reading an external change.
+  final String? fileWarning;
 
   /// Persists the entire edit session together.
   final Future<void> Function(SettingsDraft) onSave;
@@ -65,6 +69,7 @@ class SettingsScreen extends StatelessWidget {
           ),
           data: (value) => _SettingsPanel(
             config: value,
+            fileWarning: fileWarning,
             onOpenConfig: onOpenConfig,
             onSave: onSave,
             onClose: onClose,
@@ -78,12 +83,14 @@ class SettingsScreen extends StatelessWidget {
 class _SettingsPanel extends StatefulWidget {
   const _SettingsPanel({
     required this.config,
+    required this.fileWarning,
     required this.onSave,
     required this.onOpenConfig,
     required this.onClose,
   });
 
   final RingConfig config;
+  final String? fileWarning;
   final Future<void> Function(SettingsDraft) onSave;
   final VoidCallback onClose;
 
@@ -95,9 +102,60 @@ class _SettingsPanel extends StatefulWidget {
 }
 
 class _SettingsPanelState extends State<_SettingsPanel> {
-  late final _draft = SettingsDraft(widget.config);
+  late SettingsDraft _draft = SettingsDraft(widget.config);
   bool _saving = false;
+  bool _current = false;
+  bool _conflict = false;
   String? _error;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Dialogs and menus still refer to indices in the old action list.
+    _current = ModalRoute.isCurrentOf(context) ?? true;
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(_SettingsPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.config != oldWidget.config) _sync();
+  }
+
+  void _sync() {
+    if (!_current || _saving || identical(_draft.original, widget.config)) {
+      return;
+    }
+    final next = _draft.rebase(widget.config);
+    _conflict = next == null;
+    if (next != null) _draft = next;
+    _error = null;
+  }
+
+  Future<void> _reload() async {
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Discard local changes?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Reload'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || discard != true) return;
+    setState(() {
+      _draft = SettingsDraft(widget.config);
+      _conflict = false;
+      _error = null;
+    });
+  }
 
   Future<void> _save() async {
     if (_saving) return;
@@ -115,20 +173,35 @@ class _SettingsPanelState extends State<_SettingsPanel> {
           _error = error is FormatException
               ? 'Could not save. ${error.message}'
               : 'Could not save config.json.';
+          _sync();
         });
       }
     }
   }
 
-  void _changed() => setState(() => _error = null);
+  void _changed() => setState(() {
+    _error = null;
+    if (_conflict) _sync();
+  });
 
   @override
   Widget build(BuildContext context) {
     final valid = _draft.hasValidRange;
-    final canSave = !_saving && _draft.hasChanges && valid;
+    final canSave =
+        !_saving &&
+        !_conflict &&
+        widget.fileWarning == null &&
+        _draft.hasChanges &&
+        valid;
     final close = _saving ? null : widget.onClose;
     final warning =
-        _error ?? (valid ? null : 'Close distance must exceed the dead zone.');
+        widget.fileWarning ??
+        _error ??
+        (_conflict
+            ? 'Conflicting edits in config.json.'
+            : valid
+            ? null
+            : 'Close distance must exceed the dead zone.');
     return CallbackShortcuts(
       bindings: {
         if (close != null)
@@ -211,6 +284,11 @@ class _SettingsPanelState extends State<_SettingsPanel> {
                       )
                     else
                       const Spacer(),
+                    if (_conflict && widget.fileWarning == null)
+                      TextButton(
+                        onPressed: _reload,
+                        child: const Text('Reload'),
+                      ),
                     TextButton(onPressed: close, child: const Text('Cancel')),
                     const SizedBox(width: 12),
                     FilledButton(

@@ -10,6 +10,119 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  Future<void> showSettings(
+    WidgetTester tester,
+    RingConfig config, {
+    Future<void> Function(SettingsDraft)? onSave,
+  }) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SettingsScreen(
+          config: AsyncData(config),
+          onOpenConfig: () async {},
+          onSave: onSave ?? (_) async => fail('Unexpected save'),
+          onClose: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  RingConfig configWithAction(String label) {
+    final layer = {
+      'modifierKey': 'alt',
+      'actions': [
+        {
+          'label': label,
+          'icon': '59530',
+          'command': {'type': 'app', 'exe': 'app.exe'},
+        },
+      ],
+    };
+    return RingConfig(
+      source: {
+        'layers': [layer],
+      },
+      outerRadius: 200,
+      layers: [ActionLayerConfig.fromJson(layer)],
+    );
+  }
+
+  Future<void> openAlt(WidgetTester tester) async {
+    await tester.tap(find.text('Actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alt'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('reload keeps the active tab, modifier and unrelated edits', (
+    tester,
+  ) async {
+    await showSettings(tester, configWithAction('Old'));
+    await tester.tap(find.byType(Slider).first);
+    await tester.pumpAndSettle();
+    await openAlt(tester);
+    expect(find.text('Old'), findsOneWidget);
+    SettingsDraft? saved;
+    final updated = configWithAction('New');
+    await showSettings(tester, updated, onSave: (draft) async => saved = draft);
+    expect(find.text('Old'), findsNothing);
+    expect(find.text('New'), findsOneWidget);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(saved!.original, same(updated));
+    expect(saved!.layout.keys, ['radius']);
+  });
+
+  testWidgets('a change during an action dialog never retargets the edit', (
+    tester,
+  ) async {
+    await showSettings(tester, configWithAction('Old'));
+    await openAlt(tester);
+    await tester.tap(find.text('Old'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Local');
+    await showSettings(tester, configWithAction('External'));
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('Local'), findsOneWidget);
+    expect(find.text('Reload'), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+          .enabled,
+      isFalse,
+    );
+    await tester.tap(find.text('Reload'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Local'), findsOneWidget);
+    await tester.tap(find.text('Reload'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Reload').last);
+    await tester.pumpAndSettle();
+    expect(find.text('External'), findsOneWidget);
+    expect(find.text('Local'), findsNothing);
+    expect(find.text('Reload'), findsNothing);
+  });
+
+  testWidgets('new external values replace a clean draft without a prompt', (
+    tester,
+  ) async {
+    await showSettings(tester, RingConfig(layers: [], radius: 75));
+    expect(find.text('75 px'), findsOneWidget);
+    await showSettings(tester, RingConfig(layers: [], radius: 88));
+    expect(find.text('88 px'), findsOneWidget);
+    expect(find.text('Reload'), findsNothing);
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+          .enabled,
+      isFalse,
+    );
+  });
+
   testWidgets('opening config.json keeps the unsaved draft in Settings', (
     tester,
   ) async {
