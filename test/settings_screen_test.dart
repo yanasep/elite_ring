@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -13,7 +14,7 @@ void main() {
   Future<void> showSettings(
     WidgetTester tester,
     RingConfig config, {
-    Future<void> Function(SettingsDraft)? onSave,
+    Future<RingConfig> Function(SettingsDraft)? onSave,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -55,6 +56,115 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  bool canApply(WidgetTester tester) => tester
+      .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Apply'))
+      .enabled;
+
+  testWidgets('Apply keeps the active layer and starts a clean edit session', (
+    tester,
+  ) async {
+    final live = ValueNotifier(configWithAction('First'));
+    addTearDown(live.dispose);
+    var closed = false;
+    final writes = <SettingsDraft>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ValueListenableBuilder(
+          valueListenable: live,
+          builder: (context, config, _) => SettingsScreen(
+            config: AsyncData(config),
+            onOpenConfig: () async {},
+            onClose: () => closed = true,
+            onSave: (draft) async {
+              writes.add(draft);
+              final label = draft.actions(ModifierKey.alt).single.label;
+              live.value = configWithAction(label);
+              return live.value;
+            },
+          ),
+        ),
+      ),
+    );
+    await openAlt(tester);
+    expect(canApply(tester), isFalse);
+
+    Future<void> rename(String from, String to) async {
+      await tester.tap(find.text(from));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.widgetWithText(TextField, 'Name'), to);
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(canApply(tester), isTrue);
+    }
+
+    await rename('First', 'Second');
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+    expect(closed, isFalse);
+    expect(find.text('Second'), findsOneWidget);
+    expect(canApply(tester), isFalse);
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+          .enabled,
+      isFalse,
+    );
+    final applied = live.value;
+    await rename('Second', 'Third');
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+    expect(writes, hasLength(2));
+    expect(writes.last.original, same(applied));
+    expect(closed, isFalse);
+    await rename('Third', 'Discard');
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(closed, isTrue);
+    expect(writes, hasLength(2));
+    expect(
+      live.value.actionsForModifier(ModifierKey.alt).single.label,
+      'Third',
+    );
+  });
+
+  testWidgets('Apply blocks duplicate writes and allows retry after failure', (
+    tester,
+  ) async {
+    final pending = Completer<RingConfig>();
+    final initial = RingConfig(layers: [], outerRadius: 200);
+    final writes = <SettingsDraft>[];
+    await showSettings(
+      tester,
+      initial,
+      onSave: (draft) async {
+        writes.add(draft);
+        if (writes.length == 1) return pending.future;
+        return RingConfig(
+          layers: [],
+          radius: draft.layout['radius'],
+          outerRadius: 200,
+        );
+      },
+    );
+    await tester.tap(find.byType(Slider).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apply'));
+    await tester.pump();
+    expect(canApply(tester), isFalse);
+    await tester.tap(find.text('Save'));
+    expect(writes, hasLength(1));
+    pending.completeError(const FormatException('Conflict'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Could not save'), findsOneWidget);
+    expect(canApply(tester), isTrue);
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+    expect(writes.last, same(writes.first));
+    expect(writes, hasLength(2));
+    expect(canApply(tester), isFalse);
+    expect(find.textContaining('Could not save'), findsNothing);
+  });
+
   testWidgets('reload keeps the active tab, modifier and unrelated edits', (
     tester,
   ) async {
@@ -65,7 +175,14 @@ void main() {
     expect(find.text('Old'), findsOneWidget);
     SettingsDraft? saved;
     final updated = configWithAction('New');
-    await showSettings(tester, updated, onSave: (draft) async => saved = draft);
+    await showSettings(
+      tester,
+      updated,
+      onSave: (draft) async {
+        saved = draft;
+        return updated;
+      },
+    );
     expect(find.text('Old'), findsNothing);
     expect(find.text('New'), findsOneWidget);
     await tester.tap(find.text('Save'));
@@ -87,6 +204,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Local'), findsOneWidget);
     expect(find.text('Reload'), findsOneWidget);
+    expect(canApply(tester), isFalse);
     expect(
       tester
           .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
@@ -196,6 +314,7 @@ void main() {
             config: AsyncData(RingConfig(layers: [], outerRadius: 200)),
             onSave: (changes) async {
               saved = changes.layout;
+              return changes.original;
             },
             onClose: () {
               closed = true;
@@ -245,8 +364,18 @@ void main() {
       container.read(configRepositoryProvider).requireValue,
     );
     draft.layout['radius'] = 125;
-    await repo.save(draft);
+    final applied = await repo.save(draft);
+    expect(
+      applied,
+      same(container.read(configRepositoryProvider).requireValue),
+    );
     expect(jsonDecode(await file.readAsString()), {...data, 'radius': 125});
+    await repo.save(SettingsDraft(applied)..setDimension('iconSize', 48));
+    expect(jsonDecode(await file.readAsString()), {
+      ...data,
+      'radius': 125,
+      'iconSize': 48,
+    });
     await repo.loadSettings();
     expect(container.read(configRepositoryProvider).requireValue.radius, 125);
   });

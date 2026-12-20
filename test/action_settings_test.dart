@@ -52,7 +52,10 @@ void main() {
           onOpenConfig: () async {},
           config: AsyncData(config ?? _config()),
           onClose: () => closed = true,
-          onSave: (value) async => saved = value,
+          onSave: (value) async {
+            saved = value;
+            return value.original;
+          },
         ),
       ),
     );
@@ -236,6 +239,7 @@ void main() {
           onSave: (draft) async {
             if (++attempts == 1) throw const FormatException('Conflict');
             saved = draft;
+            return draft.original;
           },
         ),
       ),

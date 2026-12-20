@@ -55,8 +55,8 @@ class ConfigRepository extends AsyncNotifier<RingConfig> {
     return File(path.join(dir.path, 'elite_ring', 'config.json'));
   }
 
-  /// Commits layout and action edits together before updating the live ring.
-  Future<void> save(SettingsDraft draft) async {
+  /// Returns the committed configuration used by the live ring and editor.
+  Future<RingConfig> save(SettingsDraft draft) async {
     if (!identical(draft.original, state.requireValue)) {
       throw const FormatException('config.json changed externally.');
     }
@@ -75,6 +75,7 @@ class ConfigRepository extends AsyncNotifier<RingConfig> {
     );
     await pending.rename(file.path);
     state = AsyncData(config);
+    return config;
   }
 
   RingConfig _parse(Map<String, dynamic> data) {

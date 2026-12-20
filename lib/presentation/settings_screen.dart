@@ -27,8 +27,8 @@ class SettingsScreen extends StatelessWidget {
   /// Temporary error while reading an external change.
   final String? fileWarning;
 
-  /// Persists the entire edit session together.
-  final Future<void> Function(SettingsDraft) onSave;
+  /// Persists the draft and returns the baseline for subsequent edits.
+  final Future<RingConfig> Function(SettingsDraft) onSave;
 
   /// Returns to the hidden launcher.
   final VoidCallback onClose;
@@ -91,7 +91,7 @@ class _SettingsPanel extends StatefulWidget {
 
   final RingConfig config;
   final String? fileWarning;
-  final Future<void> Function(SettingsDraft) onSave;
+  final Future<RingConfig> Function(SettingsDraft) onSave;
   final VoidCallback onClose;
 
   /// Opens the saved configuration without committing the draft.
@@ -157,15 +157,20 @@ class _SettingsPanelState extends State<_SettingsPanel> {
     });
   }
 
-  Future<void> _save() async {
+  Future<void> _save({bool closeAfterSave = true}) async {
     if (_saving) return;
     setState(() {
       _saving = true;
       _error = null;
     });
     try {
-      await widget.onSave(_draft);
-      if (mounted) widget.onClose();
+      final saved = await widget.onSave(_draft);
+      if (!mounted) return;
+      setState(() {
+        _draft = SettingsDraft(saved);
+        _saving = false;
+      });
+      if (closeAfterSave) widget.onClose();
     } catch (error) {
       if (mounted) {
         setState(() {
@@ -214,6 +219,7 @@ class _SettingsPanelState extends State<_SettingsPanel> {
         child: DefaultTabController(
           length: 3,
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _TitleBar(
                 onClose: close,
@@ -259,41 +265,48 @@ class _SettingsPanelState extends State<_SettingsPanel> {
                   ),
                 ),
               ),
-              const Divider(height: 1),
+              if (_saving)
+                const LinearProgressIndicator(minHeight: 1)
+              else
+                const Divider(height: 1),
               Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 20,
                   vertical: 12,
                 ),
-                child: Row(
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 12,
                   children: [
                     if (warning != null)
-                      Expanded(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxHeight: 70),
-                          child: SingleChildScrollView(
-                            child: Text(
-                              warning,
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    color: Theme.of(context).colorScheme.error,
-                                  ),
-                            ),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 70),
+                        child: SingleChildScrollView(
+                          child: Text(
+                            warning,
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: Theme.of(context).colorScheme.error,
+                                ),
                           ),
                         ),
-                      )
-                    else
-                      const Spacer(),
+                      ),
                     if (_conflict && widget.fileWarning == null)
                       TextButton(
                         onPressed: _reload,
                         child: const Text('Reload'),
                       ),
                     TextButton(onPressed: close, child: const Text('Cancel')),
-                    const SizedBox(width: 12),
+                    OutlinedButton(
+                      onPressed: canSave
+                          ? () => _save(closeAfterSave: false)
+                          : null,
+                      child: const Text('Apply'),
+                    ),
                     FilledButton(
                       onPressed: canSave ? _save : null,
-                      child: Text(_saving ? 'Saving…' : 'Save'),
+                      child: const Text('Save'),
                     ),
                   ],
                 ),
