@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:elite_ring/data/settings.dart';
 import 'package:elite_ring/data/settings_draft.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 
 class ConfigRepository extends AsyncNotifier<RingConfig> {
@@ -30,25 +31,26 @@ class ConfigRepository extends AsyncNotifier<RingConfig> {
       : <String, dynamic>{'layers': []};
 
   Future<RingConfig> _loadSettingsCore() async {
-    _loaded = await _read(await _file());
+    _loaded = await _read(await configFile());
     return _parse(_loaded);
   }
 
-  Future<File> _file() async {
+  /// Resolves the same file for reading, saving and external editing.
+  Future<File> configFile() async {
     if (_overrideFile case final file?) return file;
     final dir = await getApplicationDocumentsDirectory();
-    return File('${dir.path}/elite_ring/config.json');
+    return File(path.join(dir.path, 'elite_ring', 'config.json'));
   }
 
   /// Commits layout and action edits together before updating the live ring.
   Future<void> save(SettingsDraft draft) async {
     if (!identical(draft.original, state.requireValue)) {
-      throw const FormatException('設定が更新されました。設定画面を開き直してください。');
+      throw const FormatException('Configuration changed. Reopen Settings.');
     }
     if (!draft.hasValidRange) {
-      throw const FormatException('閉じる距離を無反応範囲より大きくしてください。');
+      throw const FormatException('Close distance must exceed the dead zone.');
     }
-    final file = await _file();
+    final file = await configFile();
     final data = await _read(file);
     draft.applyTo(data, _loaded);
     final config = _parse(data);

@@ -10,6 +10,65 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('opening config.json keeps the unsaved draft in Settings', (
+    tester,
+  ) async {
+    var opened = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SettingsScreen(
+          config: AsyncData(RingConfig(layers: [], outerRadius: 200)),
+          onOpenConfig: () async {
+            opened++;
+          },
+          onSave: (_) async => fail('Unexpected save'),
+          onClose: () => fail('Unexpected close'),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(Slider).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Open config.json'));
+    await tester.pumpAndSettle();
+    expect(opened, 1);
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+          .enabled,
+      isTrue,
+    );
+  });
+
+  testWidgets('the file button remains usable after a load or launch failure', (
+    tester,
+  ) async {
+    var attempts = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SettingsScreen(
+          config: AsyncError(
+            const FormatException('Invalid'),
+            StackTrace.empty,
+          ),
+          onOpenConfig: () async {
+            if (++attempts == 1) throw const FileSystemException();
+          },
+          onSave: (_) async => fail('Unexpected save'),
+          onClose: () => fail('Unexpected close'),
+        ),
+      ),
+    );
+    await tester.tap(find.byTooltip('Open config.json'));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not open config.json'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Open config.json'));
+    await tester.pumpAndSettle();
+    expect(attempts, 2);
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
   testWidgets('cancel discards changes and save sends only edited fields', (
     tester,
   ) async {
@@ -19,6 +78,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: SettingsScreen(
+            onOpenConfig: () async {},
             key: UniqueKey(),
             config: AsyncData(RingConfig(layers: [], outerRadius: 200)),
             onSave: (changes) async {
@@ -35,12 +95,12 @@ void main() {
     }
 
     await open();
-    await tester.tap(find.text('キャンセル'));
+    await tester.tap(find.text('Cancel'));
     expect(closed, isTrue);
     expect(saved, isNull);
     closed = false;
     await open();
-    await tester.tap(find.text('保存'));
+    await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(saved?.keys, ['radius']);
     expect(closed, isTrue);

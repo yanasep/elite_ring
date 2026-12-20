@@ -20,8 +20,15 @@ final class WindowDisplayController {
     required WindowDisplayState? previous,
     required WindowDisplayState next,
   }) async {
+    // The editor launched from Settings must be able to cover this window.
+    if (previous == WindowDisplayState.settings) {
+      await windowManager.setSkipTaskbar(true);
+      await windowManager.setAlwaysOnTop(true);
+    }
     switch (next) {
       case WindowDisplayState.settings:
+        await windowManager.setAlwaysOnTop(false);
+        await windowManager.setSkipTaskbar(false);
         await _unmaximizeIfNeeded();
         final display = await _displayContainingCursor();
         final area = display.visibleSize ?? const Size(900, 620);

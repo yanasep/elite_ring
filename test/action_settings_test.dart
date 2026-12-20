@@ -42,13 +42,14 @@ void main() {
   Future<void> open(
     WidgetTester tester, {
     RingConfig? config,
-    String tab = 'アクション',
+    String tab = 'Actions',
   }) async {
     saved = null;
     closed = false;
     await tester.pumpWidget(
       MaterialApp(
         home: SettingsScreen(
+          onOpenConfig: () async {},
           config: AsyncData(config ?? _config()),
           onClose: () => closed = true,
           onSave: (value) async => saved = value,
@@ -58,24 +59,80 @@ void main() {
     await _tap(tester, find.text(tab));
   }
 
+  bool canSave(WidgetTester tester) => tester
+      .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+      .enabled;
+
+  Future<void> moveTo(WidgetTester tester, String destination) async {
+    await _tap(tester, find.byTooltip('Move to layer').last);
+    await _tap(tester, find.text(destination).last);
+  }
+
+  testWidgets('Save tracks real edits including a round trip to a new layer', (
+    tester,
+  ) async {
+    await open(tester);
+    expect(canSave(tester), isFalse);
+    await _tap(tester, find.text('One'));
+    await _tap(tester, find.text('Done'));
+    expect(canSave(tester), isFalse);
+    await _tap(tester, find.byTooltip('More actions').first);
+    await _tap(tester, find.text('Move down'));
+    expect(canSave(tester), isTrue);
+    await _tap(tester, find.byTooltip('More actions').last);
+    await _tap(tester, find.text('Move up'));
+    expect(canSave(tester), isFalse);
+
+    await moveTo(tester, 'Alt');
+    expect(find.text('Two'), findsOneWidget);
+    expect(find.text('One'), findsNothing);
+    expect(canSave(tester), isTrue);
+    await moveTo(tester, 'Default');
+    expect(find.text('One'), findsOneWidget);
+    expect(canSave(tester), isFalse);
+    await _tap(tester, find.text('Alt'));
+    expect(find.text('Using Default'), findsOneWidget);
+    expect(saved, isNull);
+  });
+
+  testWidgets('moving reveals the appended action in a long destination list', (
+    tester,
+  ) async {
+    final config = _config();
+    config.layers.add(
+      ActionLayerConfig(
+        modifierKey: ModifierKey.alt,
+        actions: List.generate(30, (i) => _action('Item $i')),
+      ),
+    );
+    await open(tester, config: config);
+    await moveTo(tester, 'Alt');
+    expect(find.text('Two').hitTestable(), findsOneWidget);
+    expect(config.actions, hasLength(2));
+    await _tap(tester, find.text('Save'));
+    expect(saved!.actions(null).single.label, 'One');
+    expect(saved!.actions(ModifierKey.alt).last.label, 'Two');
+    expect(saved!.actions(ModifierKey.alt), hasLength(31));
+  });
+
   testWidgets('first action validates, previews and saves on an empty ring', (
     tester,
   ) async {
     await open(tester, config: RingConfig(layers: []));
-    await _tap(tester, find.text('アクションを追加'));
-    await _tap(tester, find.text('追加'));
-    expect(find.text('アクション名を入力してください。'), findsOneWidget);
-    await tester.enterText(_field('アクション名'), 'Browser');
-    await _tap(tester, find.text('追加'));
-    expect(find.textContaining('いずれかを入力'), findsOneWidget);
-    await tester.enterText(_field('起動先'), '{browserExe}');
-    await tester.enterText(_field('実行ファイル名'), '{browserExe}');
-    await _tap(tester, find.byTooltip('ブラウザ'));
-    await _tap(tester, find.text('追加'));
+    await _tap(tester, find.text('Add action'));
+    await _tap(tester, find.text('Add'));
+    expect(find.text('Enter a name.'), findsOneWidget);
+    await tester.enterText(_field('Name'), 'Browser');
+    await _tap(tester, find.text('Add'));
+    expect(find.textContaining('Enter a target, executable'), findsOneWidget);
+    await tester.enterText(_field('Target'), '{browserExe}');
+    await tester.enterText(_field('Executable name'), '{browserExe}');
+    await _tap(tester, find.byTooltip('Browser'));
+    await _tap(tester, find.text('Add'));
     expect(saved, isNull);
     expect(find.text('Browser'), findsOneWidget);
-    expect(find.textContaining('180 px'), findsOneWidget);
-    await _tap(tester, find.text('保存'));
+    expect(find.textContaining('180 px'), findsNothing);
+    await _tap(tester, find.text('Save'));
     expect(closed, isTrue);
     final action = saved!.actions(null).single;
     expect(action.label, 'Browser');
@@ -94,11 +151,14 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await open(tester);
-    await _tap(tester, find.byTooltip('編集').first);
-    await tester.enterText(_field('アクション名'), 'Min');
-    await _tap(tester, find.text('完了'));
+    await _tap(tester, find.text('One'));
+    await tester.enterText(_field('Name'), 'Min');
+    await _tap(tester, find.text('Done'));
     expect(find.text('Min'), findsOneWidget);
-    await _tap(tester, find.text('キャンセル'));
+    await moveTo(tester, 'Win');
+    expect(find.text('Win').hitTestable(), findsOneWidget);
+    expect(find.text('Two').hitTestable(), findsOneWidget);
+    await _tap(tester, find.text('Cancel'));
     expect(saved, isNull);
   });
 
@@ -119,7 +179,7 @@ void main() {
       tester.getTopLeft(find.text('Two')).dy,
       lessThan(tester.getTopLeft(find.text('One')).dy),
     );
-    await _tap(tester, find.text('保存'));
+    await _tap(tester, find.text('Save'));
     expect(saved!.actions(null).map((a) => a.label), ['Two', 'One']);
   });
 
@@ -146,13 +206,16 @@ void main() {
         ],
       ),
     );
-    await _tap(tester, find.byTooltip('編集'));
-    expect(find.textContaining('未対応のコマンド「custom」'), findsOneWidget);
-    await tester.enterText(_field('アイコンコード / 画像パス'), r'C:\images\custom.png');
+    await _tap(tester, find.text('Custom'));
+    expect(find.textContaining('Read-only command: custom'), findsOneWidget);
+    await tester.enterText(
+      _field('Icon code or image path'),
+      r'C:\images\custom.png',
+    );
     await tester.pump();
-    await _tap(tester, find.text('元の色で表示'));
-    await _tap(tester, find.text('完了'));
-    await _tap(tester, find.text('保存'));
+    await _tap(tester, find.text('Original colors'));
+    await _tap(tester, find.text('Done'));
+    await _tap(tester, find.text('Save'));
     final action = saved!.actions(null).single;
     expect(action.command, same(command));
     expect(action.iconCodeOrPath, r'C:\images\custom.png');
@@ -167,6 +230,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: SettingsScreen(
+          onOpenConfig: () async {},
           config: AsyncData(_config()),
           onClose: () {},
           onSave: (draft) async {
@@ -176,17 +240,18 @@ void main() {
         ),
       ),
     );
-    await _tap(tester, find.text('アクション'));
-    await _tap(tester, find.byTooltip('下へ移動').first);
-    await _tap(tester, find.text('保存'));
-    expect(find.textContaining('保存できませんでした'), findsOneWidget);
-    await _tap(tester, find.text('保存'));
+    await _tap(tester, find.text('Actions'));
+    await _tap(tester, find.byTooltip('More actions').first);
+    await _tap(tester, find.text('Move down'));
+    await _tap(tester, find.text('Save'));
+    expect(find.textContaining('Could not save'), findsOneWidget);
+    await _tap(tester, find.text('Save'));
     expect(saved!.actions(null).first.label, 'Two');
   });
 
   testWidgets('escape dismisses just the edit dialog', (tester) async {
     await open(tester);
-    await _tap(tester, find.byTooltip('編集').first);
+    await _tap(tester, find.text('One'));
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsNothing);
@@ -200,29 +265,34 @@ void main() {
       final config = _config();
       await open(tester, config: config);
       await _tap(tester, find.byTooltip('Two'));
-      await tester.enterText(_field('アクション名'), 'Second');
-      await _tap(tester, find.text('自動').last);
-      await _tap(tester, find.text('コマンド').last);
-      await _tap(tester, find.text('完了'));
-      expect(find.textContaining('起動先を入力'), findsOneWidget);
-      await tester.enterText(_field('起動先'), 'wt');
-      await _tap(tester, find.text('ウィンドウ選択の詳細'));
+      await tester.enterText(_field('Name'), 'Second');
+      await _tap(tester, find.text('Auto').last);
+      await _tap(tester, find.text('Command').last);
+      await _tap(tester, find.text('Done'));
+      expect(find.textContaining('Enter a target'), findsOneWidget);
+      await tester.enterText(_field('Target'), 'wt');
+      await _tap(tester, find.text('Window filters'));
       await _tap(tester, find.byType(Switch));
-      await tester.enterText(_field('除外する実行ファイル名'), 'foo.exe\n bar.exe ');
-      await tester.enterText(_field('除外するクラス'), 'TestClass');
-      await _tap(tester, find.text('完了'));
-      await _tap(tester, find.byTooltip('上へ移動').last);
+      await tester.enterText(
+        _field('Excluded executables'),
+        'foo.exe\n bar.exe ',
+      );
+      await tester.enterText(_field('Excluded classes'), 'TestClass');
+      await _tap(tester, find.text('Done'));
+      await _tap(tester, find.byTooltip('More actions').last);
+      await _tap(tester, find.text('Move up'));
       expect(
         tester.getTopLeft(find.text('Second')).dy,
         lessThan(tester.getTopLeft(find.text('One')).dy),
       );
-      await _tap(tester, find.byTooltip('削除').last);
-      await _tap(tester, find.text('削除'));
+      await _tap(tester, find.byTooltip('More actions').last);
+      await _tap(tester, find.text('Delete'));
+      await _tap(tester, find.text('Delete'));
       expect(find.text('One'), findsNothing);
       expect(config.actions.first.label, 'One');
       await _tap(tester, find.text('Shift'));
       expect(find.text('Three'), findsOneWidget);
-      await _tap(tester, find.text('保存'));
+      await _tap(tester, find.text('Save'));
       final action = saved!.actions(null).single;
       expect(action.label, 'Second');
       final command = action.command as AppCommandConfig;
@@ -240,15 +310,15 @@ void main() {
   ) async {
     await open(tester);
     await _tap(tester, find.text('Alt'));
-    expect(find.text('通常レイヤーを使用中'), findsOneWidget);
-    await _tap(tester, find.text('アクションを追加'));
-    await tester.enterText(_field('アクション名'), 'Editor');
-    await tester.enterText(_field('ウィンドウクラス'), 'EditorClass');
-    await _tap(tester, find.text('追加'));
+    expect(find.text('Using Default'), findsOneWidget);
+    await _tap(tester, find.text('Add action'));
+    await tester.enterText(_field('Name'), 'Editor');
+    await tester.enterText(_field('Window class'), 'EditorClass');
+    await _tap(tester, find.text('Add'));
     await _tap(tester, find.text('Shift'));
-    await _tap(tester, find.text('通常に戻す'));
-    await _tap(tester, find.text('通常に戻す').last);
-    await _tap(tester, find.text('保存'));
+    await _tap(tester, find.byTooltip('Use default'));
+    await _tap(tester, find.text('Use default').last);
+    await _tap(tester, find.text('Save'));
     expect(saved!.hasLayer(ModifierKey.shift), isFalse);
     expect(saved!.actions(null), hasLength(2));
     final editor = saved!.actions(ModifierKey.alt).single;
@@ -260,12 +330,13 @@ void main() {
   ) async {
     final config = _config();
     await open(tester, config: config);
-    await _tap(tester, find.byTooltip('編集').first);
-    await tester.enterText(_field('アクション名'), 'Discard');
-    await _tap(tester, find.text('キャンセル').last);
+    await _tap(tester, find.text('One'));
+    await tester.enterText(_field('Name'), 'Discard');
+    await _tap(tester, find.text('Cancel').last);
     expect(find.text('Discard'), findsNothing);
-    await _tap(tester, find.byTooltip('下へ移動').first);
-    await _tap(tester, find.text('キャンセル'));
+    await _tap(tester, find.byTooltip('More actions').first);
+    await _tap(tester, find.text('Move down'));
+    await _tap(tester, find.text('Cancel'));
     expect(closed, isTrue);
     expect(saved, isNull);
     expect(config.actions.map((e) => e.label), ['One', 'Two']);
@@ -277,12 +348,12 @@ void main() {
     await open(
       tester,
       config: RingConfig(layers: []),
-      tab: '右クリック',
+      tab: 'Right-click',
     );
-    await _tap(tester, find.text('コマンドを設定'));
-    await tester.enterText(_field('起動先'), 'explorer');
-    await _tap(tester, find.text('完了'));
-    await _tap(tester, find.text('保存'));
+    await _tap(tester, find.text('Set command'));
+    await tester.enterText(_field('Target'), 'explorer');
+    await _tap(tester, find.text('Done'));
+    await _tap(tester, find.text('Save'));
     expect((saved!.secondaryCommand as AppCommandConfig).runTarget, 'explorer');
     expect(saved!.layout, isEmpty);
   });
@@ -295,10 +366,10 @@ void main() {
         outerRadius: 220,
         secondaryButtonCommand: const AppCommandConfig(targetExe: 'one.exe'),
       );
-      await open(tester, config: config, tab: '右クリック');
-      await _tap(tester, find.text('割り当てを解除'));
-      await _tap(tester, find.text('解除'));
-      await _tap(tester, find.text('リング'));
+      await open(tester, config: config, tab: 'Right-click');
+      await _tap(tester, find.text('Unassign'));
+      await _tap(tester, find.text('Remove'));
+      await _tap(tester, find.text('Ring'));
       await _tap(tester, find.byType(Slider).first);
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyS);

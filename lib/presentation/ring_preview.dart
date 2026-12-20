@@ -13,7 +13,6 @@ class RingPreview extends StatelessWidget {
     required this.actions,
     this.onEdit,
     this.highlight,
-    this.caption,
   });
 
   /// Radius, icon size and cursor thresholds of the draft.
@@ -27,9 +26,6 @@ class RingPreview extends StatelessWidget {
 
   /// Clockwise index of the highlighted action.
   final int? highlight;
-
-  /// Describes the currently visible layer.
-  final String? caption;
 
   @override
   Widget build(BuildContext context) {
@@ -54,93 +50,73 @@ class RingPreview extends StatelessWidget {
         ),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: Column(
-        children: [
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: FittedBox(
-                child: SizedBox.square(
-                  dimension: extent * 2,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      for (final distance
-                          in onEdit == null
-                              ? [outer, dimensions['innerRadius']!]
-                              : [radius])
-                        Container(
-                          width: 2 * distance,
-                          height: 2 * distance,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: colors.outlineVariant,
-                              width: 1.5,
-                            ),
-                            color: colors.primary.withAlpha(10),
-                          ),
-                        ),
-                      Icon(
-                        Icons.close,
-                        size: 24,
-                        color: colors.onSurfaceVariant,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: FittedBox(
+          child: SizedBox.square(
+            dimension: extent * 2,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                for (final distance
+                    in onEdit == null
+                        ? [outer, dimensions['innerRadius']!]
+                        : [radius])
+                  Container(
+                    width: 2 * distance,
+                    height: 2 * distance,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: colors.outlineVariant,
+                        width: 1.5,
                       ),
-                      for (var i = 0; i < slots; i++)
-                        Positioned.fromRect(
-                          rect: Rect.fromCenter(
-                            center:
-                                Offset(extent, extent) +
-                                Offset.fromDirection(
-                                  2 * pi * i / slots - pi / 2,
-                                  radius,
-                                ),
-                            width: size,
-                            height: size,
-                          ),
-                          child: Tooltip(
-                            message: example ? '' : actions[i].label,
-                            child: Material(
-                              color: i == (highlight ?? 0)
-                                  ? colors.primary
-                                  : const Color(0xff31354a),
-                              shape: const CircleBorder(),
-                              elevation: 3,
-                              clipBehavior: Clip.antiAlias,
-                              child: InkWell(
-                                onTap: onEdit == null
-                                    ? null
-                                    : () => onEdit?.call(i),
-                                child: example
-                                    ? Icon(
-                                        Icons.apps,
-                                        size: size * .58,
-                                        color: Colors.white,
-                                      )
-                                    : ActionIcon(
-                                        source: actions[i].iconCodeOrPath,
-                                        size: size * .58,
-                                        keepColor: actions[i].isColorIcon,
-                                      ),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
+                      color: colors.primary.withAlpha(10),
+                    ),
                   ),
-                ),
-              ),
+                Icon(Icons.close, size: 24, color: colors.onSurfaceVariant),
+                for (var i = 0; i < slots; i++)
+                  Positioned.fromRect(
+                    rect: Rect.fromCenter(
+                      center:
+                          Offset(extent, extent) +
+                          Offset.fromDirection(
+                            2 * pi * i / slots - pi / 2,
+                            radius,
+                          ),
+                      width: size,
+                      height: size,
+                    ),
+                    child: Tooltip(
+                      message: example ? '' : actions[i].label,
+                      child: Material(
+                        color: i == (highlight ?? 0)
+                            ? colors.primary
+                            : const Color(0xff31354a),
+                        shape: const CircleBorder(),
+                        elevation: 3,
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: onEdit == null ? null : () => onEdit?.call(i),
+                          child: example
+                              ? Icon(
+                                  Icons.apps,
+                                  size: size * .58,
+                                  color: Colors.white,
+                                )
+                              : ActionIcon(
+                                  source: actions[i].iconCodeOrPath,
+                                  size: size * .58,
+                                  keepColor: actions[i].isColorIcon,
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
-            child: Text(
-              caption ?? (example ? 'プレビュー（配置例）' : 'プレビュー（通常レイヤー）'),
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

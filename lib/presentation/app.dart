@@ -54,6 +54,12 @@ class _EliteRingAppState extends ConsumerState<EliteRingApp> {
         body: ref.watch(settingsVisibleProvider)
             ? SettingsScreen(
                 config: asyncConfig,
+                onOpenConfig: () async {
+                  final file = await ref
+                      .read(configRepositoryProvider.notifier)
+                      .configFile();
+                  await platformServices.openFile(file.absolute.path);
+                },
                 onSave: ref.read(configRepositoryProvider.notifier).save,
                 onClose: () => ref
                     .read(settingsVisibleProvider.notifier)
@@ -65,11 +71,11 @@ class _EliteRingAppState extends ConsumerState<EliteRingApp> {
                     offstage: isWindowSelectorVisible,
                     child: asyncConfig.when(
                       loading: () => const _LoadingWidget(),
-                      error: (err, stack) => Container(
+                      error: (_, _) => Container(
                         color: Colors.white,
-                        child: Text(
-                          err.toString(),
-                          style: const TextStyle(fontSize: 14),
+                        child: const Text(
+                          'Could not load config.json.',
+                          style: TextStyle(fontSize: 14),
                         ),
                       ),
                       data: (config) => ActionRing(

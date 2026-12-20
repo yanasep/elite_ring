@@ -1,3 +1,4 @@
+import 'dart:ffi';
 import 'dart:io';
 
 import 'package:elite_ring/data/command_executor.dart';
@@ -7,6 +8,7 @@ import 'package:elite_ring/platform/app_platform_services.dart';
 import 'package:elite_ring/platform/window_candidate.dart';
 import 'package:elite_ring/platform/windows/windows_thumbnail_grid.dart';
 import 'package:elite_ring/util/global_hotkey_manager.dart';
+import 'package:ffi/ffi.dart';
 import 'package:flutter/widgets.dart';
 import 'package:screen_retriever/screen_retriever.dart';
 import 'package:system_tray/system_tray.dart';
@@ -58,7 +60,7 @@ final class WindowsPlatformServices implements AppPlatformServices {
 
     final menu = Menu();
     await menu.buildFrom([
-      MenuItemLabel(label: '設定', onClicked: (_) => onSettings()),
+      MenuItemLabel(label: 'Settings', onClicked: (_) => onSettings()),
       MenuItemLabel(label: 'Refresh', onClicked: (_) => onRefresh()),
       MenuSeparator(),
       MenuItemLabel(label: 'Exit', onClicked: (_) => onExit()),
@@ -71,6 +73,33 @@ final class WindowsPlatformServices implements AppPlatformServices {
         systemTray.popUpContextMenu();
       }
     });
+  }
+
+  @override
+  Future<void> openFile(String path) async {
+    if (!await File(path).exists()) {
+      throw PathNotFoundException(path, const OSError('File not found', 2));
+    }
+    final file = path.toNativeUtf16();
+    try {
+      final result = ShellExecute(
+        0,
+        nullptr,
+        file,
+        nullptr,
+        nullptr,
+        SW_SHOWNORMAL,
+      );
+      if (result <= 32) {
+        throw FileSystemException(
+          'ShellExecute failed',
+          path,
+          OSError('', result),
+        );
+      }
+    } finally {
+      malloc.free(file);
+    }
   }
 
   @override

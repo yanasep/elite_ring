@@ -50,6 +50,97 @@ void main() {
     expect(draft.usesInitialDistance, isFalse);
   });
 
+  test(
+    'restoring dimensions and the right-click command clears changes',
+    () async {
+      final draft = await open({
+        'radius': 75,
+        'secondaryButtonCommand': {'type': 'app', 'exe': 'app.exe'},
+      });
+      draft.setDimension('radius', 100);
+      expect(draft.hasChanges, isTrue);
+      draft.setDimension('radius', 75);
+      draft.secondaryCommand = const AppCommandConfig(targetExe: 'app.exe');
+      expect(draft.hasChanges, isFalse);
+    },
+  );
+
+  test(
+    'moving across layers retains metadata after editing and resetting the source',
+    () async {
+      final custom = {
+        'label': 'Future',
+        'command': {
+          'type': 'custom',
+          'options': [1, 2],
+        },
+        'extra': 'opaque',
+      };
+      final draft = await open({
+        'outerRadius': 300,
+        'layers': [
+          {
+            'actions': [
+              {'label': 'First'},
+            ],
+          },
+          {
+            'modifierKey': 'ctrl',
+            'actions': [
+              custom,
+              {
+                'label': 'Old',
+                'extra': 1,
+                'command': {'type': 'app', 'exe': 'old.exe', 'custom': true},
+              },
+            ],
+          },
+        ],
+      });
+      draft.moveToLayer(ModifierKey.control, 0, ModifierKey.shift);
+      draft.moveToLayer(ModifierKey.shift, 0, null);
+      draft.moveToLayer(ModifierKey.control, 0, null);
+      draft.put(null, action('Edited'), index: 2);
+      draft.resetLayer(ModifierKey.control);
+      await repo.save(draft);
+      final data = jsonDecode(await file.readAsString());
+      final actions = data['layers'].single['actions'] as List;
+      expect(actions.first, {'label': 'First'});
+      expect(actions[1], custom);
+      expect(actions.last['label'], 'Edited');
+      expect(actions.last['extra'], 1);
+      expect(actions.last['command']['custom'], isTrue);
+      expect(actions.last['command']['exe'], 'program.exe');
+    },
+  );
+
+  for (final index in [0, 1]) {
+    test('a move rejects an external edit to layer $index', () async {
+      final layers = [
+        {
+          'actions': [
+            {'label': 'A'},
+          ],
+        },
+        {
+          'modifierKey': 'alt',
+          'actions': [
+            {'label': 'B'},
+          ],
+        },
+      ];
+      final data = {'outerRadius': 300, 'layers': layers};
+      final draft = await open(data);
+      draft.moveToLayer(null, 0, ModifierKey.alt);
+      layers[index]['actions'] = [
+        {'label': 'External'},
+      ];
+      await file.writeAsString(jsonEncode(data));
+      await expectLater(repo.save(draft), throwsFormatException);
+      expect(jsonDecode(await file.readAsString()), data);
+    });
+  }
+
   test('a stale draft cannot overwrite a reloaded configuration', () async {
     final draft = await open();
     draft.put(null, action('Old'));

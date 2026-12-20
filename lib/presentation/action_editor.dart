@@ -81,10 +81,10 @@ class _ActionEditorState extends State<_ActionEditor> {
 
   Future<void> _browse({required bool image}) async {
     const images = XTypeGroup(
-      label: '画像',
+      label: 'Images',
       extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'],
     );
-    const apps = XTypeGroup(label: '実行ファイル', extensions: ['exe']);
+    const apps = XTypeGroup(label: 'Executable', extensions: ['exe']);
     try {
       final file = await openFile(acceptedTypeGroups: [image ? images : apps]);
       if (!mounted || file == null) return;
@@ -97,8 +97,8 @@ class _ActionEditorState extends State<_ActionEditor> {
           _selectExecutable(file.path);
         }
       });
-    } on Exception catch (error) {
-      if (mounted) setState(() => _error = 'ファイルを選べませんでした。$error');
+    } on Exception {
+      if (mounted) setState(() => _error = 'Could not select the file.');
     }
   }
 
@@ -130,23 +130,23 @@ class _ActionEditorState extends State<_ActionEditor> {
 
   String? _validate(AppCommandConfig app) {
     if (!widget.secondary && _name.text.trim().isEmpty) {
-      return 'アクション名を入力してください。';
+      return 'Enter a name.';
     }
     if (!widget.secondary && _icon.text.trim().isEmpty) {
-      return 'アイコンを選択してください。';
+      return 'Choose an icon.';
     }
     if (_unsupported) return null;
-    if (_type == RunTargetType.invalid) return '起動方法を選び直してください。';
+    if (_type == RunTargetType.invalid) return 'Choose a launch type.';
     if (app.runTarget == null && _type != null) {
-      return '起動先を入力するか、起動方法を「自動」にしてください。';
+      return 'Enter a target or select Auto.';
     }
     if (app.targetExe == null &&
         app.targetClass == null &&
         app.excludeClasses.isEmpty &&
         app.excludeExes.isEmpty) {
-      if (app.forceShowSelector) return '一覧に表示するウィンドウの検索条件を指定してください。';
+      if (app.forceShowSelector) return 'Set a window filter.';
       if (app.runTarget == null) {
-        return '起動先、実行ファイル名、ウィンドウクラスのいずれかを入力してください。';
+        return 'Enter a target, executable, or window class.';
       }
     }
     return null;
@@ -178,10 +178,10 @@ class _ActionEditorState extends State<_ActionEditor> {
   Widget build(BuildContext context) {
     final isNew = !widget.secondary && widget.action == null;
     final title = widget.secondary
-        ? '右クリックの設定'
+        ? 'Right-click'
         : isNew
-        ? 'アクションを追加'
-        : 'アクションを編集';
+        ? 'Add action'
+        : 'Edit action';
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): () =>
@@ -214,8 +214,8 @@ class _ActionEditorState extends State<_ActionEditor> {
                               autofocus: true,
                               controller: _name,
                               decoration: const InputDecoration(
-                                labelText: 'アクション名',
-                                hintText: '例：ブラウザ',
+                                labelText: 'Name',
+                                hintText: 'Browser',
                               ),
                             ),
                           if (!_unsupported)
@@ -227,7 +227,7 @@ class _ActionEditorState extends State<_ActionEditor> {
                         ],
                       ),
                       if (_unsupported)
-                        Text('未対応のコマンド「${widget.command!.type}」はそのまま保持します。')
+                        Text('Read-only command: ${widget.command!.type}')
                       else
                         _LaunchFields(
                           target: _target,
@@ -263,7 +263,7 @@ class _ActionEditorState extends State<_ActionEditor> {
               _EditorButtons(
                 error: _error,
                 onApply: _apply,
-                label: isNew ? '追加' : '完了',
+                label: isNew ? 'Add' : 'Done',
               ),
             ],
           ),
@@ -317,16 +317,22 @@ class _LaunchType extends StatelessWidget {
     key: ValueKey(type),
     initialValue: type,
     isExpanded: true,
-    decoration: const InputDecoration(labelText: '起動方法'),
+    decoration: const InputDecoration(labelText: 'Launch type'),
     items: [
-      const DropdownMenuItem(value: null, child: Text('自動')),
-      const DropdownMenuItem(value: RunTargetType.exe, child: Text('実行ファイル')),
-      const DropdownMenuItem(value: RunTargetType.command, child: Text('コマンド')),
-      const DropdownMenuItem(value: RunTargetType.appId, child: Text('アプリ ID')),
+      const DropdownMenuItem(value: null, child: Text('Auto')),
+      const DropdownMenuItem(
+        value: RunTargetType.exe,
+        child: Text('Executable'),
+      ),
+      const DropdownMenuItem(
+        value: RunTargetType.command,
+        child: Text('Command'),
+      ),
+      const DropdownMenuItem(value: RunTargetType.appId, child: Text('App ID')),
       if (type == RunTargetType.invalid)
         const DropdownMenuItem(
           value: RunTargetType.invalid,
-          child: Text('未対応'),
+          child: Text('Unsupported'),
         ),
     ],
     onChanged: onChanged,
@@ -360,23 +366,14 @@ class _LaunchFields extends StatelessWidget {
         controller: target,
         autofocus: secondary,
         decoration: InputDecoration(
-          labelText: '起動先',
+          labelText: 'Target',
           hintText: switch (type) {
-            RunTargetType.appId => 'パッケージのアプリ ID',
-            RunTargetType.command => '例：explorer',
-            _ => r'例：C:\Apps\Editor.exe',
+            RunTargetType.appId => 'Application User Model ID',
+            RunTargetType.command => 'explorer',
+            _ => r'C:\Apps\Editor.exe',
           },
-          helperText: switch (type) {
-            RunTargetType.command => '引数を含めず、コマンド名を指定します。',
-            RunTargetType.appId =>
-              'Windows の Application User Model ID を指定します。',
-            RunTargetType.exe =>
-              '実行ファイルのパスを指定します。{homeDir} と {browserExe} も使えます。',
-            _ => '既存のウィンドウのみを使う場合は空欄にします。',
-          },
-          helperMaxLines: 3,
           suffixIcon: IconButton(
-            tooltip: '実行ファイルを選択',
+            tooltip: 'Browse executables',
             onPressed: onBrowse,
             icon: const Icon(Icons.folder_open_outlined),
           ),
@@ -387,23 +384,19 @@ class _LaunchFields extends StatelessWidget {
           TextField(
             controller: exe,
             decoration: const InputDecoration(
-              labelText: '実行ファイル名',
-              hintText: '例：chrome.exe',
+              labelText: 'Executable name',
+              hintText: 'chrome.exe',
             ),
           ),
           TextFormField(
             initialValue: windowClass,
             onChanged: onClassChanged,
             decoration: const InputDecoration(
-              labelText: 'ウィンドウクラス',
-              hintText: '例：Chrome_WidgetWin_1',
+              labelText: 'Window class',
+              hintText: 'Chrome_WidgetWin_1',
             ),
           ),
         ],
-      ),
-      Text(
-        '指定した条件に一致するウィンドウがあれば、そちらに切り替えます。',
-        style: Theme.of(context).textTheme.bodySmall,
       ),
     ],
   );
@@ -428,15 +421,14 @@ class _WindowOptions extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ExpansionTile(
     tilePadding: EdgeInsets.zero,
-    title: const Text('ウィンドウ選択の詳細'),
+    title: const Text('Window filters'),
     initiallyExpanded:
         selector || excludeClasses.isNotEmpty || excludeExes.isNotEmpty,
     childrenPadding: const EdgeInsets.only(bottom: 12),
     children: [
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
-        title: const Text('常にウィンドウ一覧を表示'),
-        subtitle: const Text('一致するウィンドウがなくても新規起動しません。'),
+        title: const Text('Always show window picker'),
         value: selector,
         onChanged: onSelectorChanged,
       ),
@@ -444,12 +436,12 @@ class _WindowOptions extends StatelessWidget {
       _FieldsRow(
         children: [
           _Exclusions(
-            label: '除外する実行ファイル名',
+            label: 'Excluded executables',
             initial: excludeExes,
             onChanged: onExesChanged,
           ),
           _Exclusions(
-            label: '除外するクラス',
+            label: 'Excluded classes',
             initial: excludeClasses,
             onChanged: onClassesChanged,
           ),
@@ -475,11 +467,9 @@ class _EditorButtons extends StatelessWidget {
       constraints: const BoxConstraints(maxHeight: 68),
       child: SingleChildScrollView(
         child: Text(
-          error ?? '設定画面の「保存」で確定します。',
+          error ?? '',
           style: theme.textTheme.bodySmall?.copyWith(
-            color: error == null
-                ? theme.colorScheme.onSurfaceVariant
-                : theme.colorScheme.error,
+            color: theme.colorScheme.error,
           ),
         ),
       ),
@@ -489,7 +479,7 @@ class _EditorButtons extends StatelessWidget {
       children: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('キャンセル'),
+          child: const Text('Cancel'),
         ),
         FilledButton(onPressed: onApply, child: Text(label)),
       ],
@@ -543,7 +533,7 @@ class _Exclusions extends StatelessWidget {
     onChanged: onChanged,
     minLines: 2,
     maxLines: 4,
-    decoration: InputDecoration(labelText: label, helperText: '1 行に 1 件'),
+    decoration: InputDecoration(labelText: label, hintText: 'One per line'),
   );
 }
 
@@ -561,18 +551,18 @@ class _IconPicker extends StatelessWidget {
   final VoidCallback onBrowse;
 
   static const _presets = [
-    (Icons.apps, 'アプリ'),
-    (Icons.public, 'ブラウザ'),
-    (Icons.folder, 'フォルダー'),
-    (Icons.terminal, 'ターミナル'),
-    (Icons.code, 'コード'),
-    (Icons.chat, 'チャット'),
-    (Icons.mail, 'メール'),
-    (Icons.description, 'ドキュメント'),
-    (Icons.image, '画像'),
-    (Icons.music_note, '音楽'),
-    (Icons.videocam, 'ビデオ'),
-    (Icons.sports_esports, 'ゲーム'),
+    (Icons.apps, 'Apps'),
+    (Icons.public, 'Browser'),
+    (Icons.folder, 'Folder'),
+    (Icons.terminal, 'Terminal'),
+    (Icons.code, 'Code'),
+    (Icons.chat, 'Chat'),
+    (Icons.mail, 'Mail'),
+    (Icons.description, 'Document'),
+    (Icons.image, 'Image'),
+    (Icons.music_note, 'Music'),
+    (Icons.videocam, 'Video'),
+    (Icons.sports_esports, 'Games'),
   ];
 
   @override
@@ -603,9 +593,9 @@ class _IconPicker extends StatelessWidget {
               controller: controller,
               onChanged: (_) => onChanged(color),
               decoration: InputDecoration(
-                labelText: 'アイコンコード / 画像パス',
+                labelText: 'Icon code or image path',
                 suffixIcon: IconButton(
-                  tooltip: '画像を選択',
+                  tooltip: 'Browse images',
                   onPressed: onBrowse,
                   icon: const Icon(Icons.add_photo_alternate_outlined),
                 ),
@@ -614,7 +604,7 @@ class _IconPicker extends StatelessWidget {
             if (int.tryParse(value) == null)
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('元の色で表示'),
+                title: const Text('Original colors'),
                 value: color,
                 onChanged: (value) => onChanged(value ?? false),
               ),

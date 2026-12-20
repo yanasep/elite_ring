@@ -9,6 +9,9 @@ typedef WindowSelectionHandler = void Function(List<WindowCandidate> windows);
 abstract interface class AppPlatformServices {
   Future<void> initialize();
 
+  /// Opens an existing file using its system association.
+  Future<void> openFile(String path);
+
   void registerActivationHotKey({
     required VoidCallback onDown,
     required VoidCallback onUp,

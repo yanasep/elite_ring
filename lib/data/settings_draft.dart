@@ -4,7 +4,8 @@ import 'package:elite_ring/data/settings.dart';
 import 'package:flutter/foundation.dart';
 
 typedef _Json = Map<String, dynamic>;
-typedef _Slot = ({int? sourceIndex, ActionConfig action});
+typedef _Origin = ({ModifierKey? key, int index});
+typedef _Slot = ({_Origin? origin, ActionConfig action});
 
 /// Unsaved edits for one settings session. The running ring stays untouched.
 class SettingsDraft {
@@ -25,7 +26,7 @@ class SettingsDraft {
   final _edits = <ModifierKey?, List<_Slot>?>{};
 
   bool get _secondaryChanged =>
-      secondaryCommand != original.secondaryButtonCommand;
+      !_sameCommand(secondaryCommand, original.secondaryButtonCommand);
 
   /// Whether anything needs saving.
   bool get hasChanges =>
@@ -49,14 +50,28 @@ class SettingsDraft {
       original.layers.every((layer) => layer.actions.isEmpty) &&
       _hasEditedActions;
 
-  /// Current dimensions, including any slider edits.
-  Map<String, double> get dimensions => {
+  Map<String, double> get _initialDimensions => {
     'radius': original.radius,
     'innerRadius': original.innerRadius,
-    'outerRadius': usesInitialDistance ? 180 : original.outerRadius,
+    'outerRadius': original.outerRadius,
     'iconSize': original.iconSize,
+  };
+
+  /// Current dimensions, including any slider edits.
+  Map<String, double> get dimensions => {
+    ..._initialDimensions,
+    if (usesInitialDistance) 'outerRadius': 180,
     ...layout,
   };
+
+  /// Returning a slider to its original value cancels that edit.
+  void setDimension(String key, double value) {
+    if (value == _initialDimensions[key]) {
+      layout.remove(key);
+    } else {
+      layout[key] = value;
+    }
+  }
 
   ActionLayerConfig? _originalLayer(ModifierKey? key) =>
       original.layers.where((layer) => layer.modifierKey == key).firstOrNull;
@@ -78,7 +93,7 @@ class SettingsDraft {
     if (_edits.containsKey(key)) return _edits[key] ??= [];
     return _edits[key] = [
       for (final (i, action) in actions(key).indexed)
-        (sourceIndex: i, action: action),
+        (origin: (key: key, index: i), action: action),
     ];
   }
 
@@ -86,22 +101,52 @@ class SettingsDraft {
   void put(ModifierKey? key, ActionConfig action, {int? index}) {
     final slots = _edit(key);
     if (index == null) {
-      slots.add((sourceIndex: null, action: action));
+      slots.add((origin: null, action: action));
     } else {
-      slots[index] = (sourceIndex: slots[index].sourceIndex, action: action);
+      slots[index] = (origin: slots[index].origin, action: action);
     }
+    _discardIfUnchanged(key);
   }
 
   /// Moves an action to its final index in clockwise order.
   void move(ModifierKey? key, int from, int to) {
+    if (from == to) return;
     final slots = _edit(key);
     slots.insert(to, slots.removeAt(from));
+    _discardIfUnchanged(key);
+  }
+
+  /// Appends the slot to another layer, retaining its original JSON identity.
+  void moveToLayer(ModifierKey? from, int index, ModifierKey? to) {
+    if (from == to) return;
+    final slot = _edit(from).removeAt(index);
+    _edit(to).add(slot);
+    _discardIfUnchanged(from);
+    _discardIfUnchanged(to);
   }
 
   /// Removes an action without changing the layer's fallback behavior.
   void remove(ModifierKey? key, int index) {
-    final slots = _edit(key)..removeAt(index);
-    if (slots.isEmpty && _originalLayer(key) == null) _edits.remove(key);
+    _edit(key).removeAt(index);
+    _discardIfUnchanged(key);
+  }
+
+  void _discardIfUnchanged(ModifierKey? key) {
+    final slots = _edits[key]!;
+    final before = _originalLayer(key)?.actions ?? const <ActionConfig>[];
+    if (slots.length != before.length) return;
+    for (final (i, slot) in slots.indexed) {
+      if (slot.origin != (key: key, index: i)) return;
+      final action = slot.action;
+      final old = before[i];
+      if (action.label != old.label ||
+          action.iconCodeOrPath != old.iconCodeOrPath ||
+          action.isColorIcon != old.isColorIcon ||
+          !_sameCommand(action.command, old.command)) {
+        return;
+      }
+    }
+    _edits.remove(key);
   }
 
   /// Restores fallback to the default ring when this key is pressed.
@@ -138,24 +183,33 @@ class SettingsDraft {
       final before = _findLayer(loaded['layers'] as List?, key);
       final layer = _findLayer(layers, key);
       _checkUnchanged(before?['actions'], layer?['actions']);
+      final source = before?['actions'] as List? ?? const [];
+      if (source.any((item) => item is! _Json)) {
+        throw const FormatException('Invalid action in config.json.');
+      }
       if (slots == null) {
         _checkUnchanged(before, layer);
         if (layer != null) layers.remove(layer);
         continue;
       }
-      final source = layer?['actions'] as List? ?? const [];
-      if (source.any((item) => item is! _Json)) {
-        throw const FormatException('アクションの形式を確認してください。');
-      }
       final next =
           layer ?? <String, dynamic>{if (key != null) 'modifierKey': key.name};
-      final originalLayer = _originalLayer(key);
       next['actions'] = [
-        for (final slot in slots) _actionJson(slot, source, originalLayer),
+        for (final slot in slots) _serializeSlot(slot, loaded),
       ];
       if (layer == null) layers.add(next);
     }
     latest['layers'] = layers;
+  }
+
+  // Read from the immutable snapshot even if the source was already rewritten.
+  _Json _serializeSlot(_Slot slot, _Json loaded) {
+    final origin = slot.origin;
+    if (origin == null) return _actionJson(slot.action, {}, null);
+    final layer = _findLayer(loaded['layers'] as List?, origin.key)!;
+    final raw = (layer['actions'] as List)[origin.index] as _Json;
+    final before = _originalLayer(origin.key)!.actions[origin.index];
+    return _actionJson(slot.action, raw, before);
   }
 }
 
@@ -167,16 +221,24 @@ _Json? _findLayer(List? layers, ModifierKey? key) => layers
 void _checkUnchanged(Object? before, Object? current) {
   if (jsonEncode(before) != jsonEncode(current)) {
     throw const FormatException(
-      'config.json が外部で変更されました。設定を閉じ、トレイの Refresh で再読み込みしてください。',
+      'config.json changed. Close Settings and select Refresh in the tray.',
     );
   }
 }
 
-_Json _actionJson(_Slot slot, List source, ActionLayerConfig? layer) {
-  final index = slot.sourceIndex;
-  final raw = index == null ? <String, dynamic>{} : source[index] as _Json;
-  final before = index == null ? null : layer?.actions[index];
-  final action = slot.action;
+bool _sameCommand(CommandConfig? a, CommandConfig? b) {
+  if (identical(a, b)) return true;
+  if (a is! AppCommandConfig || b is! AppCommandConfig) return false;
+  return a.targetExe == b.targetExe &&
+      a.targetClass == b.targetClass &&
+      a.runTarget == b.runTarget &&
+      a.runTargetType == b.runTargetType &&
+      a.forceShowSelector == b.forceShowSelector &&
+      listEquals(a.excludeClasses, b.excludeClasses) &&
+      listEquals(a.excludeExes, b.excludeExes);
+}
+
+_Json _actionJson(ActionConfig action, _Json raw, ActionConfig? before) {
   if (identical(before, action)) return raw;
   return {
     ...raw,
@@ -185,7 +247,7 @@ _Json _actionJson(_Slot slot, List source, ActionLayerConfig? layer) {
       'icon': action.iconCodeOrPath,
     if (before?.isColorIcon != action.isColorIcon)
       'isColorIcon': action.isColorIcon,
-    if (before?.command != action.command)
+    if (!_sameCommand(before?.command, action.command))
       'command': _commandJson(action.command, raw['command'] as _Json?),
   };
 }

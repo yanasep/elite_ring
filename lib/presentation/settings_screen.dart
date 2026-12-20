@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:elite_ring/data/settings.dart';
 import 'package:elite_ring/data/settings_draft.dart';
 import 'package:elite_ring/presentation/action_settings.dart';
@@ -14,6 +16,7 @@ class SettingsScreen extends StatelessWidget {
     super.key,
     required this.config,
     required this.onSave,
+    required this.onOpenConfig,
     required this.onClose,
   });
 
@@ -25,6 +28,9 @@ class SettingsScreen extends StatelessWidget {
 
   /// Returns to the hidden launcher.
   final VoidCallback onClose;
+
+  /// Opens the saved configuration without committing the draft.
+  final Future<void> Function() onOpenConfig;
 
   @override
   Widget build(BuildContext context) {
@@ -44,17 +50,25 @@ class SettingsScreen extends StatelessWidget {
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Column(
             children: [
-              _TitleBar(onClose: onClose),
+              _TitleBar(onClose: onClose, onOpenConfig: onOpenConfig),
               Expanded(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.all(24),
-                  child: SelectableText('config.json を読み込めませんでした。\n$e'),
+                  child: SelectableText(
+                    e is FormatException
+                        ? 'Could not load config.json.\n${e.message}'
+                        : 'Could not load config.json.',
+                  ),
                 ),
               ),
             ],
           ),
-          data: (value) =>
-              _SettingsPanel(config: value, onSave: onSave, onClose: onClose),
+          data: (value) => _SettingsPanel(
+            config: value,
+            onOpenConfig: onOpenConfig,
+            onSave: onSave,
+            onClose: onClose,
+          ),
         ),
       ),
     );
@@ -65,12 +79,16 @@ class _SettingsPanel extends StatefulWidget {
   const _SettingsPanel({
     required this.config,
     required this.onSave,
+    required this.onOpenConfig,
     required this.onClose,
   });
 
   final RingConfig config;
   final Future<void> Function(SettingsDraft) onSave;
   final VoidCallback onClose;
+
+  /// Opens the saved configuration without committing the draft.
+  final Future<void> Function() onOpenConfig;
 
   @override
   State<_SettingsPanel> createState() => _SettingsPanelState();
@@ -94,7 +112,9 @@ class _SettingsPanelState extends State<_SettingsPanel> {
       if (mounted) {
         setState(() {
           _saving = false;
-          _error = '保存できませんでした。$error';
+          _error = error is FormatException
+              ? 'Could not save. ${error.message}'
+              : 'Could not save config.json.';
         });
       }
     }
@@ -107,7 +127,8 @@ class _SettingsPanelState extends State<_SettingsPanel> {
     final valid = _draft.hasValidRange;
     final canSave = !_saving && _draft.hasChanges && valid;
     final close = _saving ? null : widget.onClose;
-    final warning = _error ?? (valid ? null : '「リング」で閉じる距離を無反応範囲より大きくしてください。');
+    final warning =
+        _error ?? (valid ? null : 'Close distance must exceed the dead zone.');
     return CallbackShortcuts(
       bindings: {
         if (close != null)
@@ -121,12 +142,15 @@ class _SettingsPanelState extends State<_SettingsPanel> {
           length: 3,
           child: Column(
             children: [
-              _TitleBar(onClose: close),
+              _TitleBar(
+                onClose: close,
+                onOpenConfig: _saving ? null : widget.onOpenConfig,
+              ),
               const TabBar(
                 tabs: [
-                  Tab(text: 'リング'),
-                  Tab(text: 'アクション'),
-                  Tab(text: '右クリック'),
+                  Tab(text: 'Ring'),
+                  Tab(text: 'Actions'),
+                  Tab(text: 'Right-click'),
                 ],
               ),
               Expanded(
@@ -170,32 +194,28 @@ class _SettingsPanelState extends State<_SettingsPanel> {
                 ),
                 child: Row(
                   children: [
-                    Expanded(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxHeight: 70),
-                        child: SingleChildScrollView(
-                          child: Text(
-                            warning ??
-                                (_draft.usesInitialDistance
-                                    ? '初回の配置に合わせて閉じる距離を 180 px に設定します。'
-                                    : _draft.hasChanges
-                                    ? '未保存の変更があります'
-                                    : ''),
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  color: warning == null
-                                      ? null
-                                      : Theme.of(context).colorScheme.error,
-                                ),
+                    if (warning != null)
+                      Expanded(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxHeight: 70),
+                          child: SingleChildScrollView(
+                            child: Text(
+                              warning,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
+                            ),
                           ),
                         ),
-                      ),
-                    ),
-                    TextButton(onPressed: close, child: const Text('キャンセル')),
+                      )
+                    else
+                      const Spacer(),
+                    TextButton(onPressed: close, child: const Text('Cancel')),
                     const SizedBox(width: 12),
                     FilledButton(
                       onPressed: canSave ? _save : null,
-                      child: Text(_saving ? '保存中…' : '保存'),
+                      child: Text(_saving ? 'Saving…' : 'Save'),
                     ),
                   ],
                 ),
@@ -209,7 +229,34 @@ class _SettingsPanelState extends State<_SettingsPanel> {
 }
 
 class _TitleBar extends StatelessWidget {
-  const _TitleBar({required this.onClose});
+  const _TitleBar({required this.onClose, required this.onOpenConfig});
+  final Future<void> Function()? onOpenConfig;
+
+  Future<void> _open(BuildContext context) async {
+    try {
+      await onOpenConfig?.call();
+    } on Exception catch (error) {
+      if (!context.mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Could not open config.json'),
+          content: Text(
+            error is PathNotFoundException
+                ? 'Save your settings first.'
+                : 'Check the default app for JSON files.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+    }
+  }
+
   final VoidCallback? onClose;
 
   @override
@@ -226,12 +273,17 @@ class _TitleBar extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                'Elite Ring  /  設定',
+                'Elite Ring  /  Settings',
                 style: theme.textTheme.titleMedium,
               ),
             ),
             IconButton(
-              tooltip: '閉じる',
+              tooltip: 'Open config.json',
+              onPressed: onOpenConfig == null ? null : () => _open(context),
+              icon: const Icon(Icons.file_open_outlined),
+            ),
+            IconButton(
+              tooltip: 'Close',
               onPressed: onClose,
               icon: const Icon(Icons.close),
             ),
@@ -264,10 +316,10 @@ class _LayoutSettings extends StatelessWidget {
           children: [
             if (narrow) SizedBox(height: 220, child: preview),
             for (final (key, label, minValue, maxValue) in const [
-              ('radius', 'リングの半径', 40.0, 190.0),
-              ('iconSize', 'アイコンサイズ', 16.0, 96.0),
-              ('innerRadius', '中央の無反応範囲', 0.0, 180.0),
-              ('outerRadius', 'リングを閉じる距離', 1.0, 500.0),
+              ('radius', 'Radius', 40.0, 190.0),
+              ('iconSize', 'Icon size', 16.0, 96.0),
+              ('innerRadius', 'Dead zone', 0.0, 180.0),
+              ('outerRadius', 'Close distance', 1.0, 500.0),
             ]) ...[
               Row(
                 children: [
@@ -286,7 +338,7 @@ class _LayoutSettings extends StatelessWidget {
                 max: maxValue,
                 value: values[key]!.clamp(minValue, maxValue),
                 onChanged: (v) {
-                  draft.layout[key] = v.roundToDouble();
+                  draft.setDimension(key, v.roundToDouble());
                   onChanged();
                 },
               ),

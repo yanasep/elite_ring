@@ -17,7 +17,7 @@ class ActionSettings extends StatefulWidget {
   /// The settings session shared across tabs.
   final SettingsDraft draft;
 
-  /// Updates the save button and status message.
+  /// Updates the save button.
   final VoidCallback onChanged;
 
   @override
@@ -26,16 +26,43 @@ class ActionSettings extends StatefulWidget {
 
 class _ActionSettingsState extends State<ActionSettings> {
   static const _layers = {
-    null: '通常',
+    null: 'Default',
     ModifierKey.alt: 'Alt',
     ModifierKey.control: 'Ctrl',
     ModifierKey.shift: 'Shift',
     ModifierKey.meta: 'Win',
   };
 
+  final _scroll = ScrollController();
+  final _layerKeys = {for (final key in _layers.keys) key: GlobalKey()};
   ModifierKey? _key;
   int? _highlight;
   SettingsDraft get _draft => widget.draft;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _revealLast() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final chip = _layerKeys[_key]?.currentContext;
+      if (chip != null) Scrollable.ensureVisible(chip, alignment: .5);
+      if (_scroll.hasClients) {
+        _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      }
+    });
+  }
+
+  void _moveToLayer(int index, ModifierKey? destination) {
+    _draft.moveToLayer(_key, index, destination);
+    _key = destination;
+    _highlight = _draft.actions(_key).length - 1;
+    widget.onChanged();
+    _revealLast();
+  }
 
   Future<void> _edit([int? index]) async {
     final action = await editAction(
@@ -44,13 +71,16 @@ class _ActionSettingsState extends State<ActionSettings> {
     );
     if (!mounted || action == null) return;
     _draft.put(_key, action, index: index);
+    if (index == null) _revealLast();
     _highlight = index ?? _draft.actions(_key).length - 1;
     widget.onChanged();
   }
 
   Future<void> _remove(int index) async {
     final label = _draft.actions(_key)[index].label;
-    if (!await _confirm(context, '「$label」を削除しますか？', '削除') || !mounted) return;
+    if (!await _confirm(context, 'Delete “$label”?', 'Delete') || !mounted) {
+      return;
+    }
     _draft.remove(_key, index);
     _highlight = null;
     widget.onChanged();
@@ -59,8 +89,8 @@ class _ActionSettingsState extends State<ActionSettings> {
   Future<void> _reset(ModifierKey key) async {
     final ok = await _confirm(
       context,
-      '${_layers[key]} の専用レイヤーを削除し、通常のアクションを使いますか？',
-      '通常に戻す',
+      'Remove the ${_layers[key]} layer?',
+      'Use default',
     );
     if (!ok || !mounted) return;
     _draft.resetLayer(key);
@@ -79,7 +109,6 @@ class _ActionSettingsState extends State<ActionSettings> {
     final actions = _draft.actions(_key);
     final fallback = _key != null && !_draft.hasLayer(_key);
     final visible = fallback ? _draft.actions(null) : actions;
-    final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
       child: Column(
@@ -95,6 +124,7 @@ class _ActionSettingsState extends State<ActionSettings> {
                     children: [
                       for (final entry in _layers.entries)
                         ChoiceChip(
+                          key: _layerKeys[entry.key],
                           label: Text(entry.value),
                           selected: _key == entry.key,
                           showCheckmark: false,
@@ -108,10 +138,16 @@ class _ActionSettingsState extends State<ActionSettings> {
                 ),
               ),
               const SizedBox(width: 12),
+              if (_key case final key? when !fallback)
+                IconButton(
+                  tooltip: 'Use default',
+                  onPressed: () => _reset(key),
+                  icon: const Icon(Icons.restore),
+                ),
               FilledButton.tonalIcon(
                 onPressed: () => _edit(),
                 icon: const Icon(Icons.add),
-                label: const Text('アクションを追加'),
+                label: const Text('Add action'),
               ),
             ],
           ),
@@ -119,73 +155,48 @@ class _ActionSettingsState extends State<ActionSettings> {
           Expanded(
             child: LayoutBuilder(
               builder: (context, box) {
-                final list = Column(
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            fallback
-                                ? '通常レイヤーを使用中'
-                                : '上から時計回り  ·  ${actions.length} 件',
-                            style: theme.textTheme.labelLarge,
+                final list = actions.isEmpty
+                    ? Center(
+                        child: fallback
+                            ? TextButton.icon(
+                                icon: const Icon(Icons.link),
+                                label: const Text('Using Default'),
+                                onPressed: () => setState(() => _key = null),
+                              )
+                            : IconButton.filledTonal(
+                                tooltip: 'Add action',
+                                onPressed: () => _edit(),
+                                icon: const Icon(Icons.add),
+                              ),
+                      )
+                    : ReorderableListView.builder(
+                        key: ValueKey(_key),
+                        scrollController: _scroll,
+                        buildDefaultDragHandles: false,
+                        onReorderItem: _move,
+                        itemCount: actions.length,
+                        itemBuilder: (context, i) => _ActionRow(
+                          key: ObjectKey(actions[i]),
+                          action: actions[i],
+                          index: i,
+                          highlighted: _highlight == i,
+                          onHover: (hovering) {
+                            if (hovering || _highlight == i) {
+                              setState(() => _highlight = hovering ? i : null);
+                            }
+                          },
+                          onEdit: () => _edit(i),
+                          onRemove: () => _remove(i),
+                          destinations: _layers.entries.where(
+                            (e) => e.key != _key,
                           ),
+                          onMoveToLayer: (key) => _moveToLayer(i, key),
+                          onUp: i == 0 ? null : () => _move(i, i - 1),
+                          onDown: i == actions.length - 1
+                              ? null
+                              : () => _move(i, i + 1),
                         ),
-                        if (_key case final key? when !fallback)
-                          TextButton(
-                            onPressed: () => _reset(key),
-                            child: const Text('通常に戻す'),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Expanded(
-                      child: actions.isEmpty
-                          ? Center(
-                              child: SingleChildScrollView(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.add_circle_outline,
-                                      size: 36,
-                                      color: theme.colorScheme.primary,
-                                    ),
-                                    const SizedBox(height: 12),
-                                    Text(
-                                      fallback
-                                          ? '追加すると ${_layers[_key]} 専用のリングになります。\n通常のアクションは変更されません。'
-                                          : '「アクションを追加」から登録できます。',
-                                      textAlign: TextAlign.center,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            )
-                          : ReorderableListView.builder(
-                              key: ValueKey(_key),
-                              buildDefaultDragHandles: false,
-                              onReorderItem: _move,
-                              itemCount: actions.length,
-                              itemBuilder: (context, i) => _ActionRow(
-                                key: ObjectKey(actions[i]),
-                                action: actions[i],
-                                index: i,
-                                highlighted: _highlight == i,
-                                onHover: (hovering) => setState(
-                                  () => _highlight = hovering ? i : null,
-                                ),
-                                onEdit: () => _edit(i),
-                                onRemove: () => _remove(i),
-                                onUp: i == 0 ? null : () => _move(i, i - 1),
-                                onDown: i == actions.length - 1
-                                    ? null
-                                    : () => _move(i, i + 1),
-                              ),
-                            ),
-                    ),
-                  ],
-                );
+                      );
                 if (box.maxWidth < 660) return list;
                 return Row(
                   children: [
@@ -196,11 +207,6 @@ class _ActionSettingsState extends State<ActionSettings> {
                         actions: visible,
                         highlight: _highlight,
                         onEdit: fallback ? null : _edit,
-                        caption: fallback
-                            ? '通常レイヤーのプレビュー'
-                            : actions.isEmpty
-                            ? '未登録'
-                            : 'アイコンをクリックして編集',
                       ),
                     ),
                     const SizedBox(width: 20),
@@ -225,6 +231,8 @@ class _ActionRow extends StatelessWidget {
     required this.onHover,
     required this.onEdit,
     required this.onRemove,
+    required this.destinations,
+    required this.onMoveToLayer,
     required this.onUp,
     required this.onDown,
   });
@@ -235,6 +243,8 @@ class _ActionRow extends StatelessWidget {
   final ValueChanged<bool> onHover;
   final VoidCallback onEdit;
   final VoidCallback onRemove;
+  final Iterable<MapEntry<ModifierKey?, String>> destinations;
+  final ValueChanged<ModifierKey?> onMoveToLayer;
   final VoidCallback? onUp;
   final VoidCallback? onDown;
 
@@ -253,7 +263,7 @@ class _ActionRow extends StatelessWidget {
           onTap: onEdit,
           onHover: onHover,
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
             child: Row(
               children: [
                 ReorderableDragStartListener(
@@ -275,43 +285,42 @@ class _ActionRow extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        action.label.isEmpty ? '名前なし' : action.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall,
-                      ),
-                      Text(
-                        _summary(action.command),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall,
-                      ),
-                    ],
+                  child: Text(
+                    action.label.isEmpty ? 'Untitled' : action.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall,
                   ),
                 ),
-                IconButton(
-                  tooltip: '上へ移動',
-                  onPressed: onUp,
-                  icon: const Icon(Icons.keyboard_arrow_up),
+                PopupMenuButton<MapEntry<ModifierKey?, String>>(
+                  tooltip: 'Move to layer',
+                  icon: const Icon(Icons.layers_outlined, size: 20),
+                  onSelected: (entry) => onMoveToLayer(entry.key),
+                  itemBuilder: (_) => [
+                    for (final entry in destinations)
+                      PopupMenuItem(value: entry, child: Text(entry.value)),
+                  ],
                 ),
-                IconButton(
-                  tooltip: '下へ移動',
-                  onPressed: onDown,
-                  icon: const Icon(Icons.keyboard_arrow_down),
-                ),
-                IconButton(
-                  tooltip: '編集',
-                  onPressed: onEdit,
-                  icon: const Icon(Icons.edit_outlined, size: 19),
-                ),
-                IconButton(
-                  tooltip: '削除',
-                  onPressed: onRemove,
-                  icon: const Icon(Icons.delete_outline, size: 20),
+                PopupMenuButton<VoidCallback>(
+                  tooltip: 'More actions',
+                  icon: const Icon(Icons.more_horiz),
+                  onSelected: (callback) => callback(),
+                  itemBuilder: (_) => [
+                    for (final (label, icon, callback) in [
+                      ('Edit', Icons.edit_outlined, onEdit),
+                      ('Move up', Icons.arrow_upward, onUp),
+                      ('Move down', Icons.arrow_downward, onDown),
+                      ('Delete', Icons.delete_outline, onRemove),
+                    ])
+                      PopupMenuItem(
+                        value: callback,
+                        enabled: callback != null,
+                        child: Row(
+                          spacing: 12,
+                          children: [Icon(icon, size: 18), Text(label)],
+                        ),
+                      ),
+                  ],
                 ),
               ],
             ),
@@ -345,7 +354,7 @@ class SecondarySettings extends StatelessWidget {
   }
 
   Future<void> _remove(BuildContext context) async {
-    if (!await _confirm(context, '右クリックの割り当てを解除しますか？', '解除') ||
+    if (!await _confirm(context, 'Remove right-click command?', 'Remove') ||
         !context.mounted) {
       return;
     }
@@ -368,12 +377,13 @@ class SecondarySettings extends StatelessWidget {
               size: 36,
               color: theme.colorScheme.primary,
             ),
-            const SizedBox(height: 12),
-            Text('リング表示中の右クリック', style: theme.textTheme.titleLarge),
-            const SizedBox(height: 8),
-            const Text('すべてのレイヤーで共通のコマンドを実行します。'),
-            const SizedBox(height: 24),
-            SelectableText(command == null ? '未設定' : _summary(command)),
+            if (command != null) ...[
+              const SizedBox(height: 12),
+              SelectableText(
+                _summary(command),
+                style: theme.textTheme.titleMedium,
+              ),
+            ],
             const SizedBox(height: 14),
             Wrap(
               spacing: 8,
@@ -381,13 +391,15 @@ class SecondarySettings extends StatelessWidget {
                 if (command != null)
                   TextButton(
                     onPressed: () => _remove(context),
-                    child: const Text('割り当てを解除'),
+                    child: const Text('Unassign'),
                   ),
                 if (command is! UnknownCommandConfig || command.type.isEmpty)
                   FilledButton.tonalIcon(
                     onPressed: () => _edit(context),
                     icon: const Icon(Icons.edit_outlined),
-                    label: Text(command == null ? 'コマンドを設定' : 'コマンドを編集'),
+                    label: Text(
+                      command == null ? 'Set command' : 'Edit command',
+                    ),
                   ),
               ],
             ),
@@ -400,8 +412,8 @@ class SecondarySettings extends StatelessWidget {
 
 String _summary(CommandConfig command) => switch (command) {
   AppCommandConfig app =>
-    app.targetExe ?? app.targetClass ?? app.runTarget ?? 'ウィンドウ一覧',
-  UnknownCommandConfig unknown => '未対応のコマンド：${unknown.type}',
+    app.targetExe ?? app.targetClass ?? app.runTarget ?? 'Window picker',
+  UnknownCommandConfig unknown => 'Unsupported command: ${unknown.type}',
 };
 
 Future<bool> _confirm(
@@ -417,7 +429,7 @@ Future<bool> _confirm(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('キャンセル'),
+            child: const Text('Cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
