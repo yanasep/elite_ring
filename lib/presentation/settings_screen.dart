@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:elite_ring/data/settings.dart';
 import 'package:elite_ring/data/settings_draft.dart';
 import 'package:elite_ring/presentation/action_settings.dart';
+import 'package:elite_ring/presentation/activation_settings.dart';
 import 'package:elite_ring/presentation/ring_preview.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -406,6 +407,8 @@ class _LayoutSettings extends StatelessWidget {
           padding: const EdgeInsets.all(20),
           children: [
             if (narrow) SizedBox(height: 220, child: preview),
+            ActivationSettings(draft: draft, onChanged: onChanged),
+            const Divider(height: 24),
             for (final (key, label, minValue, maxValue) in const [
               ('radius', 'Radius', 40.0, 190.0),
               ('iconSize', 'Icon size', 16.0, 96.0),

@@ -32,10 +32,13 @@ final class WindowsPlatformServices implements AppPlatformServices {
 
   @override
   void registerActivationHotKey({
+    required List<int> keys,
     required VoidCallback onDown,
     required VoidCallback onUp,
   }) {
-    globalHotKeyManager.registerHotKey([VK_XBUTTON2], (event) {
+    globalHotKeyManager.unregisterAll();
+    if (keys.isEmpty) return;
+    globalHotKeyManager.registerHotKey(keys, (event) {
       if (event == ComboEventType.down) {
         onDown();
       } else if (event == ComboEventType.up) {

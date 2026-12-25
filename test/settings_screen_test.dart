@@ -29,6 +29,16 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('reset shortcut changes only the draft', (tester) async {
+    final config = RingConfig(layers: [], activationKeys: [162, 5]);
+    await showSettings(tester, config);
+    expect(find.text('Left Ctrl + Mouse 4'), findsOneWidget);
+    await tester.tap(find.text('Reset shortcut'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mouse 5'), findsOneWidget);
+    expect(config.activationKeys, [162, 5]);
+  });
+
   RingConfig configWithAction(String label) {
     final layer = {
       'modifierKey': 'alt',

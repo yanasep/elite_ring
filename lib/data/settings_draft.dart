@@ -11,7 +11,13 @@ typedef _Slot = ({_Origin? origin, ActionConfig action});
 class SettingsDraft {
   /// Starts with the layers and commands currently used by the ring.
   SettingsDraft(this.original)
-    : secondaryCommand = original.secondaryButtonCommand;
+    : activationKeys = original.activationKeys,
+      secondaryCommand = original.secondaryButtonCommand;
+
+  /// Pending keys for opening the ring.
+  List<int> activationKeys;
+
+  bool get _keysChanged => !listEquals(activationKeys, original.activationKeys);
 
   /// The most recent disk snapshot compatible with the pending edits.
   final RingConfig original;
@@ -30,7 +36,10 @@ class SettingsDraft {
 
   /// Whether anything needs saving.
   bool get hasChanges =>
-      layout.isNotEmpty || _edits.isNotEmpty || _secondaryChanged;
+      _keysChanged ||
+      layout.isNotEmpty ||
+      _edits.isNotEmpty ||
+      _secondaryChanged;
 
   /// Editing just the right-click command does not depend on cursor distance.
   bool get hasValidRange {
@@ -162,6 +171,12 @@ class SettingsDraft {
   /// Layer edits are atomic because slot indices refer to the original order.
   SettingsDraft? rebase(RingConfig next) {
     final updated = SettingsDraft(next);
+    if (_keysChanged && !listEquals(activationKeys, next.activationKeys)) {
+      if (!listEquals(original.activationKeys, next.activationKeys)) {
+        return null;
+      }
+      updated.activationKeys = activationKeys;
+    }
     for (final entry in layout.entries) {
       final key = entry.key;
       final value = updated._initialDimensions[key];
@@ -202,6 +217,11 @@ class SettingsDraft {
       _checkUnchanged(loaded[key], latest[key]);
     }
     latest.addAll(updates);
+    if (_keysChanged) {
+      const field = 'activationKeys';
+      _checkUnchanged(loaded[field], latest[field]);
+      latest[field] = activationKeys;
+    }
     if (_secondaryChanged) {
       const field = 'secondaryButtonCommand';
       _checkUnchanged(loaded[field], latest[field]);

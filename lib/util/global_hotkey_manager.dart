@@ -15,10 +15,18 @@ class GlobalHotKeyManager {
   factory GlobalHotKeyManager() => _instance;
   GlobalHotKeyManager._();
 
+  /// Keeps transient recording separate from the app's saved shortcut.
+  GlobalHotKeyManager.recorder();
+
   final List<_ComboEntry> _combos = [];
-  bool _isRunning = false;
-  Isolate? _isolate;
-  ReceivePort? _receivePort;
+  void Function()? _stop;
+
+  /// Records input only while the settings window has focus.
+  void record(void Function(int key, bool down) callback) {
+    unregisterAll();
+    _startIsolate(recording: callback);
+  }
+
   List<_ComboConfig>? _currentConfigs;
 
   void registerHotKey(List<int> vkCodes, ComboCallback callback) {
@@ -38,27 +46,54 @@ class GlobalHotKeyManager {
     if (_combos.isNotEmpty) _startIsolate();
   }
 
-  Future<void> _startIsolate() async {
-    if (_isRunning) return;
-    _isRunning = true;
+  Future<void> _startIsolate({void Function(int, bool)? recording}) async {
+    final port = ReceivePort();
+    final window = recording == null ? 0 : GetForegroundWindow();
+    if (recording != null && !_ownsWindow(window)) {
+      port.close();
+      return;
+    }
+    int? thread;
+    var stopped = false;
+    // GetMessage blocks the isolate. Wake it so finally can remove the hooks.
+    void stop() {
+      stopped = true;
+      if (thread case final id?) {
+        PostThreadMessage(id, WM_QUIT, 0, 0);
+        port.close();
+      }
+    }
 
-    _receivePort = ReceivePort();
-    _receivePort!.listen((message) {
-      if (message is _EventMessage) {
-        _combos[message.id].callback(message.event);
+    _stop = stop;
+    port.listen((message) {
+      if (message is int) {
+        thread = message;
+        if (stopped) stop();
+      } else if (!stopped && message is _EventMessage) {
+        if (recording != null) {
+          recording(message.id, message.event == ComboEventType.down);
+        } else {
+          _combos[message.id].callback(message.event);
+        }
       }
     });
+    final data = _SpawnData(port.sendPort, _currentConfigs ?? [], window);
+    await Isolate.spawn(_hookIsolateEntry, data);
+  }
 
-    final spawnData = _SpawnData(_receivePort!.sendPort, _currentConfigs!);
-    _isolate = await Isolate.spawn(_hookIsolateEntry, spawnData);
+  bool _ownsWindow(int window) {
+    final process = calloc<Uint32>();
+    try {
+      GetWindowThreadProcessId(window, process);
+      return process.value == GetCurrentProcessId();
+    } finally {
+      calloc.free(process);
+    }
   }
 
   void _stopIsolate() {
-    _isolate?.kill(priority: Isolate.immediate);
-    _isolate = null;
-    _receivePort?.close();
-    _receivePort = null;
-    _isRunning = false;
+    _stop?.call();
+    _stop = null;
   }
 
   void dispose() => unregisterAll();
@@ -76,7 +111,8 @@ class _ComboEntry {
 class _SpawnData {
   final SendPort mainSendPort;
   final List<_ComboConfig> combos;
-  _SpawnData(this.mainSendPort, this.combos);
+  final int window;
+  _SpawnData(this.mainSendPort, this.combos, this.window);
 }
 
 class _ComboConfig {
@@ -104,11 +140,13 @@ final Int8List _isoKeyStates = Int8List(256);
 SendPort? _isoSendPort;
 int _isoHHKKybd = 0;
 int _isoHHKMouse = 0;
+int _recordWindow = 0;
 
 void _hookIsolateEntry(_SpawnData data) {
   _isoSendPort = data.mainSendPort;
-  bool needsKeyboard = false;
-  bool needsMouse = false;
+  _recordWindow = data.window;
+  bool needsKeyboard = data.window != 0;
+  bool needsMouse = data.window != 0;
 
   for (final config in data.combos) {
     _isoCombos.add(_IsolateCombo(config.id, config.keys));
@@ -146,7 +184,9 @@ void _hookIsolateEntry(_SpawnData data) {
 
   final msg = calloc<MSG>();
   try {
-    while (GetMessage(msg, 0, 0, 0) != 0) {
+    PeekMessage(msg, 0, 0, 0, PM_NOREMOVE);
+    data.mainSendPort.send(GetCurrentThreadId());
+    while (GetMessage(msg, 0, 0, 0) > 0) {
       TranslateMessage(msg);
       DispatchMessage(msg);
     }
@@ -190,10 +230,27 @@ int _msHookProc(int nCode, int wParam, int lParam) {
   return CallNextHookEx(_isoHHKMouse, nCode, wParam, lParam);
 }
 
+final _suppressed = <int>{};
+
 bool _checkCombos(int vk, int msg) {
-  bool sw = false;
+  // Only swallow releases for keys whose press was consumed.
   final isD = (msg == 0x0100 || msg == 0x0104 || msg == 0x020B);
   final isU = (msg == 0x0101 || msg == 0x0105 || msg == 0x020C);
+
+  if (_recordWindow != 0) {
+    if (GetForegroundWindow() != _recordWindow ||
+        vk < 5 ||
+        vk > 254 ||
+        const {7, 16, 17, 18}.contains(vk)) {
+      return false;
+    }
+    if (isD && !_suppressed.add(vk)) return true;
+    if (isU && !_suppressed.remove(vk)) return false;
+    _isoSendPort?.send(
+      _EventMessage(vk, isD ? ComboEventType.down : ComboEventType.up),
+    );
+    return true;
+  }
 
   for (final c in _isoCombos) {
     bool hasVk = false;
@@ -207,14 +264,11 @@ bool _checkCombos(int vk, int msg) {
     if (allP && !c.isActive && isD) {
       c.isActive = true;
       _isoSendPort?.send(_EventMessage(c.id, ComboEventType.down));
-      sw = true;
+      _suppressed.add(vk);
     } else if (!allP && c.isActive && isU) {
       c.isActive = false;
       _isoSendPort?.send(_EventMessage(c.id, ComboEventType.up));
-      sw = true;
-    } else if (c.isActive && isD) {
-      sw = true;
     }
   }
-  return sw;
+  return isU ? _suppressed.remove(vk) : _suppressed.contains(vk);
 }

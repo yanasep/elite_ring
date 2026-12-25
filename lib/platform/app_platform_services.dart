@@ -12,7 +12,9 @@ abstract interface class AppPlatformServices {
   /// Opens an existing file using its system association.
   Future<void> openFile(String path);
 
+  /// Replaces the current binding, or suspends it for an empty list.
   void registerActivationHotKey({
+    required List<int> keys,
     required VoidCallback onDown,
     required VoidCallback onUp,
   });

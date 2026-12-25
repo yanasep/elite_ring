@@ -89,6 +89,7 @@ class ConfigRepository extends AsyncNotifier<RingConfig> {
 
     return RingConfig(
       source: data,
+      activationKeys: RingConfig.parseKeys(data['activationKeys']),
       layers: layers,
       secondaryButtonCommand: secondaryButtonCommand is Map<String, dynamic>
           ? CommandConfig.fromJson(secondaryButtonCommand)

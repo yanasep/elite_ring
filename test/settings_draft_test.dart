@@ -40,6 +40,40 @@ void main() {
     command: command ?? const AppCommandConfig(targetExe: 'program.exe'),
   );
 
+  test(
+    'activation shortcut round trips and detects concurrent edits',
+    () async {
+      final draft = await open();
+      expect(draft.activationKeys, [6]);
+      draft.activationKeys = [162, 5];
+      expect(
+        draft.rebase(RingConfig(layers: [], activationKeys: [65])),
+        isNull,
+      );
+      expect(draft.rebase(RingConfig(layers: []))!.activationKeys, [162, 5]);
+      await repo.save(draft);
+      await repo.loadSettings();
+      expect(
+        container.read(configRepositoryProvider).requireValue.activationKeys,
+        [162, 5],
+      );
+    },
+  );
+
+  test('invalid shortcuts cannot be installed', () {
+    for (final value in [
+      [],
+      [1],
+      [2],
+      [4],
+      [256],
+      [5, 5],
+      ['A'],
+    ]) {
+      expect(() => RingConfig.parseKeys(value), throwsFormatException);
+    }
+  });
+
   test('undoing a first addition leaves modifier fallback unchanged', () async {
     final draft = await open();
     draft.put(ModifierKey.alt, action('Temporary'));

@@ -1,4 +1,28 @@
 class RingConfig {
+  /// Windows virtual keys held together to display the ring.
+  final List<int> activationKeys;
+
+  /// The second mouse side button.
+  static const defaultKeys = [6];
+
+  /// Reject generic modifier codes and unsupported mouse buttons.
+  static List<int> parseKeys(Object? value) {
+    if (value == null) return defaultKeys;
+    if (value is! List ||
+        value.isEmpty ||
+        value.any(
+          (k) =>
+              k is! int ||
+              k < 5 ||
+              k > 254 ||
+              const {7, 16, 17, 18}.contains(k),
+        ) ||
+        value.toSet().length != value.length) {
+      throw const FormatException('Invalid activationKeys.');
+    }
+    return List<int>.unmodifiable(value);
+  }
+
   /// The disk snapshot used to detect conflicts, including unknown JSON fields.
   final Map<String, dynamic> source;
   final List<ActionLayerConfig> layers;
@@ -11,6 +35,7 @@ class RingConfig {
   RingConfig({
     this.source = const {},
     required this.layers,
+    this.activationKeys = defaultKeys,
     this.secondaryButtonCommand,
     double? radius,
     double? innerRadius,

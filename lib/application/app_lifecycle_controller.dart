@@ -1,5 +1,6 @@
 import 'package:elite_ring/data/providers.dart';
 import 'package:elite_ring/data/settings_repository.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 final appLifecycleControllerProvider = Provider<AppLifecycleController>((ref) {
@@ -15,15 +16,32 @@ final class AppLifecycleController {
       windowSelectorDestinationProvider.notifier,
     );
 
-    platformServices.registerActivationHotKey(
-      onDown: () {
-        if (ref.read(settingsVisibleProvider)) return;
-        ref.read(isShowInputNotifierProvider.notifier).updateValue(true);
-      },
-      onUp: () {
-        ref.read(isShowInputNotifierProvider.notifier).updateValue(false);
-      },
+    List<int> registered = const [];
+    void updateBinding() {
+      final keys = ref.read(settingsVisibleProvider)
+          ? const <int>[]
+          : ref.read(configRepositoryProvider).asData?.value.activationKeys;
+      if (keys == null || listEquals(keys, registered)) return;
+      registered = keys;
+      ref.read(isShowInputNotifierProvider.notifier).updateValue(false);
+      platformServices.registerActivationHotKey(
+        keys: keys,
+        onDown: () {
+          if (ref.read(settingsVisibleProvider)) return;
+          ref.read(isShowInputNotifierProvider.notifier).updateValue(true);
+        },
+        onUp: () {
+          ref.read(isShowInputNotifierProvider.notifier).updateValue(false);
+        },
+      );
+    }
+
+    ref.listenManual(
+      configRepositoryProvider,
+      (_, _) => updateBinding(),
+      fireImmediately: true,
     );
+    ref.listenManual(settingsVisibleProvider, (_, _) => updateBinding());
 
     await platformServices.initializeTray(
       onSettings: () {
