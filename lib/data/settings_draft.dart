@@ -11,8 +11,15 @@ typedef _Slot = ({_Origin? origin, ActionConfig action});
 class SettingsDraft {
   /// Starts with the layers and commands currently used by the ring.
   SettingsDraft(this.original)
-    : activationKeys = original.activationKeys,
+    : moveToCursorMonitor = original.moveToCursorMonitor,
+      activationKeys = original.activationKeys,
       secondaryCommand = original.secondaryButtonCommand;
+
+  /// Shared window placement preference for all actions.
+  bool moveToCursorMonitor;
+
+  bool get _placementChanged =>
+      moveToCursorMonitor != original.moveToCursorMonitor;
 
   /// Pending keys for opening the ring.
   List<int> activationKeys;
@@ -36,6 +43,7 @@ class SettingsDraft {
 
   /// Whether anything needs saving.
   bool get hasChanges =>
+      _placementChanged ||
       _keysChanged ||
       layout.isNotEmpty ||
       _edits.isNotEmpty ||
@@ -171,6 +179,7 @@ class SettingsDraft {
   /// Layer edits are atomic because slot indices refer to the original order.
   SettingsDraft? rebase(RingConfig next) {
     final updated = SettingsDraft(next);
+    if (_placementChanged) updated.moveToCursorMonitor = moveToCursorMonitor;
     if (_keysChanged && !listEquals(activationKeys, next.activationKeys)) {
       if (!listEquals(original.activationKeys, next.activationKeys)) {
         return null;
@@ -217,6 +226,11 @@ class SettingsDraft {
       _checkUnchanged(loaded[key], latest[key]);
     }
     latest.addAll(updates);
+    if (_placementChanged) {
+      const field = 'moveToCursorMonitor';
+      _checkUnchanged(loaded[field], latest[field]);
+      latest[field] = moveToCursorMonitor;
+    }
     if (_keysChanged) {
       const field = 'activationKeys';
       _checkUnchanged(loaded[field], latest[field]);

@@ -1,4 +1,7 @@
 class RingConfig {
+  /// Moves activated windows to the pointer's monitor for all actions.
+  final bool moveToCursorMonitor;
+
   /// Windows virtual keys held together to display the ring.
   final List<int> activationKeys;
 
@@ -36,6 +39,7 @@ class RingConfig {
     this.source = const {},
     required this.layers,
     this.activationKeys = defaultKeys,
+    this.moveToCursorMonitor = true,
     this.secondaryButtonCommand,
     double? radius,
     double? innerRadius,

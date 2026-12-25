@@ -23,8 +23,13 @@ class CommandExecutorWindows implements CommandExecutor {
 
   final WindowSelectionHandler _selectWindows;
 
-  CommandExecutorWindows({required WindowSelectionHandler selectWindows})
-    : _selectWindows = selectWindows;
+  final bool _moveToCursorMonitor;
+
+  CommandExecutorWindows({
+    required WindowSelectionHandler selectWindows,
+    required bool moveToCursorMonitor,
+  }) : _selectWindows = selectWindows,
+       _moveToCursorMonitor = moveToCursorMonitor;
 
   @override
   Future<void> execute(CommandConfig command) async {
@@ -52,8 +57,16 @@ class CommandExecutorWindows implements CommandExecutor {
     final hwnd = window.id as int;
     bringWindowToFront(hwnd);
 
-    final mouseMonitorIndex = getMouseMonitorIndex();
-    moveWindowToMonitor(hwnd, targetMonitorIndex: mouseMonitorIndex);
+    _moveIfEnabled(hwnd, _targetMonitor);
+  }
+
+  int? get _targetMonitor =>
+      _moveToCursorMonitor ? getMouseMonitorIndex() : null;
+
+  void _moveIfEnabled(int hwnd, int? monitor) {
+    if (monitor != null) {
+      moveWindowToMonitor(hwnd, targetMonitorIndex: monitor);
+    }
   }
 
   AppCommandConfig _prepareCommand(AppCommandConfig command) {
@@ -73,7 +86,8 @@ class CommandExecutorWindows implements CommandExecutor {
   Future<void> _executeApp(AppCommandConfig command) async {
     if (!Platform.isWindows) throw Exception();
 
-    final mouseMonitorIndex = getMouseMonitorIndex();
+    // Capture the pointer position before waiting for a new window.
+    final mouseMonitorIndex = _targetMonitor;
     final hwnds = _hasWindowMatchCriteria(command)
         ? _findAppWindows(command)
         : const <int>[];
@@ -81,7 +95,7 @@ class CommandExecutorWindows implements CommandExecutor {
     if (hwnds.length == 1 && !command.forceShowSelector) {
       final hwnd = hwnds[0];
       bringWindowToFront(hwnd);
-      moveWindowToMonitor(hwnd, targetMonitorIndex: mouseMonitorIndex);
+      _moveIfEnabled(hwnd, mouseMonitorIndex);
     } else if (hwnds.isNotEmpty || command.forceShowSelector) {
       // Just show the selection UI. The rest is handled by the UI's callback.
       _selectWindow(hwnds);
@@ -118,7 +132,7 @@ class CommandExecutorWindows implements CommandExecutor {
         return;
       }
 
-      moveWindowToMonitor(hwnd, targetMonitorIndex: mouseMonitorIndex);
+      _moveIfEnabled(hwnd, mouseMonitorIndex);
     }
   }
 

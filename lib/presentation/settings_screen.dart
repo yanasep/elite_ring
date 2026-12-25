@@ -408,6 +408,16 @@ class _LayoutSettings extends StatelessWidget {
           children: [
             if (narrow) SizedBox(height: 220, child: preview),
             ActivationSettings(draft: draft, onChanged: onChanged),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text("Move windows to the cursor's monitor"),
+              subtitle: const Text('Applies to all app actions'),
+              value: draft.moveToCursorMonitor,
+              onChanged: (value) {
+                draft.moveToCursorMonitor = value;
+                onChanged();
+              },
+            ),
             const Divider(height: 24),
             for (final (key, label, minValue, maxValue) in const [
               ('radius', 'Radius', 40.0, 190.0),

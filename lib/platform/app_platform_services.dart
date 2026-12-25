@@ -36,6 +36,7 @@ abstract interface class AppPlatformServices {
   Future<Offset> getCursorPositionInOverlayWindow();
 
   CommandExecutor createCommandExecutor({
+    required bool moveToCursorMonitor,
     required WindowSelectionHandler selectWindows,
   });
 

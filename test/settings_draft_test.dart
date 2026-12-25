@@ -60,6 +60,21 @@ void main() {
     },
   );
 
+  test('window placement defaults on and persists across reloads', () async {
+    final draft = await open();
+    expect(draft.moveToCursorMonitor, isTrue);
+    draft.moveToCursorMonitor = false;
+    expect(draft.hasChanges, isTrue);
+    expect(draft.rebase(RingConfig(layers: []))!.moveToCursorMonitor, isFalse);
+    await repo.save(draft);
+    await repo.loadSettings();
+    final saved = container.read(configRepositoryProvider).requireValue;
+    expect(saved.moveToCursorMonitor, isFalse);
+    expect(saved.source['moveToCursorMonitor'], isFalse);
+    final reset = SettingsDraft(saved)..moveToCursorMonitor = true;
+    expect((await repo.save(reset)).moveToCursorMonitor, isTrue);
+  });
+
   test('invalid shortcuts cannot be installed', () {
     for (final value in [
       [],

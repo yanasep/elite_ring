@@ -39,6 +39,28 @@ void main() {
     expect(config.activationKeys, [162, 5]);
   });
 
+  testWidgets('window placement is shared and staged until save', (
+    tester,
+  ) async {
+    final config = RingConfig(layers: []);
+    SettingsDraft? saved;
+    await showSettings(
+      tester,
+      config,
+      onSave: (draft) async {
+        saved = draft;
+        return config;
+      },
+    );
+    await tester.tap(find.text("Move windows to the cursor's monitor"));
+    await tester.pumpAndSettle();
+    expect(config.moveToCursorMonitor, isTrue);
+    expect(saved, isNull);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(saved!.moveToCursorMonitor, isFalse);
+  });
+
   RingConfig configWithAction(String label) {
     final layer = {
       'modifierKey': 'alt',

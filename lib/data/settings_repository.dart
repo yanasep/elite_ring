@@ -89,6 +89,7 @@ class ConfigRepository extends AsyncNotifier<RingConfig> {
 
     return RingConfig(
       source: data,
+      moveToCursorMonitor: data['moveToCursorMonitor'] as bool? ?? true,
       activationKeys: RingConfig.parseKeys(data['activationKeys']),
       layers: layers,
       secondaryButtonCommand: secondaryButtonCommand is Map<String, dynamic>

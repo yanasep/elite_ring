@@ -1,4 +1,5 @@
 import 'package:elite_ring/data/command_executor.dart';
+import 'package:elite_ring/data/settings_repository.dart';
 import 'package:elite_ring/platform/app_platform_services.dart';
 import 'package:elite_ring/platform/current_platform_services.dart';
 import 'package:elite_ring/platform/window_candidate.dart';
@@ -114,6 +115,11 @@ final appPlatformServicesProvider = Provider<AppPlatformServices>((ref) {
 final commandExecutorProvider = Provider<CommandExecutor>((ref) {
   final platformServices = ref.watch(appPlatformServicesProvider);
   return platformServices.createCommandExecutor(
+    moveToCursorMonitor: ref.watch(
+      configRepositoryProvider.select(
+        (config) => config.value?.moveToCursorMonitor ?? true,
+      ),
+    ),
     selectWindows: (windows) {
       ref.read(windowSelectorWindowsProvider.notifier).show(windows);
     },

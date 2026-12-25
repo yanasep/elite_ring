@@ -158,9 +158,13 @@ final class WindowsPlatformServices implements AppPlatformServices {
 
   @override
   CommandExecutor createCommandExecutor({
+    required bool moveToCursorMonitor,
     required WindowSelectionHandler selectWindows,
   }) {
-    return CommandExecutorWindows(selectWindows: selectWindows);
+    return CommandExecutorWindows(
+      selectWindows: selectWindows,
+      moveToCursorMonitor: moveToCursorMonitor,
+    );
   }
 
   @override
