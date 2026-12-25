@@ -1,3 +1,4 @@
+import 'package:elite_ring/l10n/strings.dart';
 import 'package:elite_ring/data/command_executor.dart';
 import 'package:elite_ring/data/settings.dart';
 import 'package:elite_ring/platform/window_candidate.dart';
@@ -20,6 +21,7 @@ abstract interface class AppPlatformServices {
   });
 
   Future<void> initializeTray({
+    required AppLocalizations Function() strings,
     required VoidCallback onSettings,
     required VoidCallback onRefresh,
     required VoidCallback onExit,
@@ -36,6 +38,7 @@ abstract interface class AppPlatformServices {
   Future<Offset> getCursorPositionInOverlayWindow();
 
   CommandExecutor createCommandExecutor({
+    required AppLocalizations Function() strings,
     required bool moveToCursorMonitor,
     required WindowSelectionHandler selectWindows,
   });

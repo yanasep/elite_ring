@@ -1,3 +1,4 @@
+import 'package:elite_ring/l10n/strings.dart';
 import 'package:elite_ring/data/settings.dart';
 import 'package:elite_ring/data/settings_draft.dart';
 import 'package:elite_ring/util/global_hotkey_manager.dart';
@@ -63,7 +64,10 @@ class ActivationSettings extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text('Hold to show ring', style: Theme.of(context).textTheme.titleSmall),
+      Text(
+        context.strings.ringShortcut,
+        style: Theme.of(context).textTheme.titleSmall,
+      ),
       Text(_label(draft.activationKeys)),
       Wrap(
         children: [
@@ -75,13 +79,13 @@ class ActivationSettings extends StatelessWidget {
               );
               if (keys != null && context.mounted) _set(keys);
             },
-            child: const Text('Record shortcut'),
+            child: Text(context.strings.record),
           ),
           TextButton(
             onPressed: listEquals(draft.activationKeys, RingConfig.defaultKeys)
                 ? null
                 : () => _set(RingConfig.defaultKeys),
-            child: const Text('Reset shortcut'),
+            child: Text(context.strings.reset),
           ),
         ],
       ),
@@ -130,36 +134,31 @@ class _RecorderState extends State<_Recorder> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Record shortcut'),
+    title: Text(context.strings.record),
     scrollable: true,
     content: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Hold keyboard keys or mouse side buttons together, then release.',
-        ),
+        Text(context.strings.recordHint),
         const SizedBox(height: 16),
         Text(
-          _keys.isEmpty ? 'Waiting for input…' : _label(_keys),
+          _keys.isEmpty ? context.strings.waiting : _label(_keys),
           style: Theme.of(context).textTheme.titleMedium,
         ),
         const SizedBox(height: 16),
-        const Text(
-          'This global shortcut can block input in other apps. '
-          'Modifiers can also select a ring layer.',
-        ),
+        Text(context.strings.recordWarning),
       ],
     ),
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: Text(context.strings.cancel),
       ),
       FilledButton(
         onPressed: _keys.isEmpty || _held.isNotEmpty
             ? null
             : () => Navigator.pop(context, _keys),
-        child: const Text('Use shortcut'),
+        child: Text(context.strings.useShortcut),
       ),
     ],
   );

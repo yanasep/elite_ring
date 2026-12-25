@@ -11,9 +11,13 @@ typedef _Slot = ({_Origin? origin, ActionConfig action});
 class SettingsDraft {
   /// Starts with the layers and commands currently used by the ring.
   SettingsDraft(this.original)
-    : moveToCursorMonitor = original.moveToCursorMonitor,
+    : language = original.language,
+      moveToCursorMonitor = original.moveToCursorMonitor,
       activationKeys = original.activationKeys,
       secondaryCommand = original.secondaryButtonCommand;
+
+  /// Display language to apply on save.
+  AppLanguage language;
 
   /// Shared window placement preference for all actions.
   bool moveToCursorMonitor;
@@ -43,6 +47,7 @@ class SettingsDraft {
 
   /// Whether anything needs saving.
   bool get hasChanges =>
+      language != original.language ||
       _placementChanged ||
       _keysChanged ||
       layout.isNotEmpty ||
@@ -179,6 +184,10 @@ class SettingsDraft {
   /// Layer edits are atomic because slot indices refer to the original order.
   SettingsDraft? rebase(RingConfig next) {
     final updated = SettingsDraft(next);
+    if (language != original.language && language != next.language) {
+      if (original.language != next.language) return null;
+      updated.language = language;
+    }
     if (_placementChanged) updated.moveToCursorMonitor = moveToCursorMonitor;
     if (_keysChanged && !listEquals(activationKeys, next.activationKeys)) {
       if (!listEquals(original.activationKeys, next.activationKeys)) {
@@ -226,6 +235,10 @@ class SettingsDraft {
       _checkUnchanged(loaded[key], latest[key]);
     }
     latest.addAll(updates);
+    if (language != original.language) {
+      _checkUnchanged(loaded['language'], latest['language']);
+      latest['language'] = language.name;
+    }
     if (_placementChanged) {
       const field = 'moveToCursorMonitor';
       _checkUnchanged(loaded[field], latest[field]);

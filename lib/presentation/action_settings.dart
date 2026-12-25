@@ -1,3 +1,4 @@
+import 'package:elite_ring/l10n/strings.dart';
 import 'package:elite_ring/data/settings.dart';
 import 'package:elite_ring/data/settings_draft.dart';
 import 'package:elite_ring/presentation/action_editor.dart';
@@ -25,8 +26,8 @@ class ActionSettings extends StatefulWidget {
 }
 
 class _ActionSettingsState extends State<ActionSettings> {
-  static const _layers = {
-    null: 'Default',
+  Map<ModifierKey?, String> get _layers => {
+    null: context.strings.defaultLayer,
     ModifierKey.alt: 'Alt',
     ModifierKey.control: 'Ctrl',
     ModifierKey.shift: 'Shift',
@@ -34,7 +35,9 @@ class _ActionSettingsState extends State<ActionSettings> {
   };
 
   final _scroll = ScrollController();
-  final _layerKeys = {for (final key in _layers.keys) key: GlobalKey()};
+  final _layerKeys = {
+    for (final key in [null, ...ModifierKey.values]) key: GlobalKey(),
+  };
   ModifierKey? _key;
   int? _highlight;
   SettingsDraft get _draft => widget.draft;
@@ -78,7 +81,12 @@ class _ActionSettingsState extends State<ActionSettings> {
 
   Future<void> _remove(int index) async {
     final label = _draft.actions(_key)[index].label;
-    if (!await _confirm(context, 'Delete “$label”?', 'Delete') || !mounted) {
+    if (!await _confirm(
+          context,
+          context.strings.deleteAction(label),
+          context.strings.delete,
+        ) ||
+        !mounted) {
       return;
     }
     _draft.remove(_key, index);
@@ -89,8 +97,8 @@ class _ActionSettingsState extends State<ActionSettings> {
   Future<void> _reset(ModifierKey key) async {
     final ok = await _confirm(
       context,
-      'Remove the ${_layers[key]} layer?',
-      'Use default',
+      context.strings.removeLayer(_layers[key]!),
+      context.strings.useDefault,
     );
     if (!ok || !mounted) return;
     _draft.resetLayer(key);
@@ -140,14 +148,14 @@ class _ActionSettingsState extends State<ActionSettings> {
               const SizedBox(width: 12),
               if (_key case final key? when !fallback)
                 IconButton(
-                  tooltip: 'Use default',
+                  tooltip: context.strings.useDefault,
                   onPressed: () => _reset(key),
                   icon: const Icon(Icons.restore),
                 ),
               FilledButton.tonalIcon(
                 onPressed: () => _edit(),
                 icon: const Icon(Icons.add),
-                label: const Text('Add action'),
+                label: Text(context.strings.addAction),
               ),
             ],
           ),
@@ -160,11 +168,11 @@ class _ActionSettingsState extends State<ActionSettings> {
                         child: fallback
                             ? TextButton.icon(
                                 icon: const Icon(Icons.link),
-                                label: const Text('Using Default'),
+                                label: Text(context.strings.usingDefault),
                                 onPressed: () => setState(() => _key = null),
                               )
                             : IconButton.filledTonal(
-                                tooltip: 'Add action',
+                                tooltip: context.strings.addAction,
                                 onPressed: () => _edit(),
                                 icon: const Icon(Icons.add),
                               ),
@@ -286,14 +294,16 @@ class _ActionRow extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    action.label.isEmpty ? 'Untitled' : action.label,
+                    action.label.isEmpty
+                        ? context.strings.untitled
+                        : action.label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleSmall,
                   ),
                 ),
                 PopupMenuButton<MapEntry<ModifierKey?, String>>(
-                  tooltip: 'Move to layer',
+                  tooltip: context.strings.moveLayer,
                   icon: const Icon(Icons.layers_outlined, size: 20),
                   onSelected: (entry) => onMoveToLayer(entry.key),
                   itemBuilder: (_) => [
@@ -302,15 +312,15 @@ class _ActionRow extends StatelessWidget {
                   ],
                 ),
                 PopupMenuButton<VoidCallback>(
-                  tooltip: 'More actions',
+                  tooltip: context.strings.more,
                   icon: const Icon(Icons.more_horiz),
                   onSelected: (callback) => callback(),
                   itemBuilder: (_) => [
                     for (final (label, icon, callback) in [
-                      ('Edit', Icons.edit_outlined, onEdit),
-                      ('Move up', Icons.arrow_upward, onUp),
-                      ('Move down', Icons.arrow_downward, onDown),
-                      ('Delete', Icons.delete_outline, onRemove),
+                      (context.strings.edit, Icons.edit_outlined, onEdit),
+                      (context.strings.up, Icons.arrow_upward, onUp),
+                      (context.strings.down, Icons.arrow_downward, onDown),
+                      (context.strings.delete, Icons.delete_outline, onRemove),
                     ])
                       PopupMenuItem(
                         value: callback,
@@ -354,7 +364,11 @@ class SecondarySettings extends StatelessWidget {
   }
 
   Future<void> _remove(BuildContext context) async {
-    if (!await _confirm(context, 'Remove right-click command?', 'Remove') ||
+    if (!await _confirm(
+          context,
+          context.strings.removeRight,
+          context.strings.remove,
+        ) ||
         !context.mounted) {
       return;
     }
@@ -380,7 +394,7 @@ class SecondarySettings extends StatelessWidget {
             if (command != null) ...[
               const SizedBox(height: 12),
               SelectableText(
-                _summary(command),
+                _summary(context, command),
                 style: theme.textTheme.titleMedium,
               ),
             ],
@@ -391,14 +405,16 @@ class SecondarySettings extends StatelessWidget {
                 if (command != null)
                   TextButton(
                     onPressed: () => _remove(context),
-                    child: const Text('Unassign'),
+                    child: Text(context.strings.unassign),
                   ),
                 if (command is! UnknownCommandConfig || command.type.isEmpty)
                   FilledButton.tonalIcon(
                     onPressed: () => _edit(context),
                     icon: const Icon(Icons.edit_outlined),
                     label: Text(
-                      command == null ? 'Set command' : 'Edit command',
+                      command == null
+                          ? context.strings.setCommand
+                          : context.strings.editCommand,
                     ),
                   ),
               ],
@@ -410,11 +426,17 @@ class SecondarySettings extends StatelessWidget {
   }
 }
 
-String _summary(CommandConfig command) => switch (command) {
-  AppCommandConfig app =>
-    app.targetExe ?? app.targetClass ?? app.runTarget ?? 'Window picker',
-  UnknownCommandConfig unknown => 'Unsupported command: ${unknown.type}',
-};
+String _summary(BuildContext context, CommandConfig command) =>
+    switch (command) {
+      AppCommandConfig app =>
+        app.targetExe ??
+            app.targetClass ??
+            app.runTarget ??
+            context.strings.picker,
+      UnknownCommandConfig unknown => context.strings.unsupportedCommand(
+        unknown.type,
+      ),
+    };
 
 Future<bool> _confirm(
   BuildContext context,
@@ -429,7 +451,7 @@ Future<bool> _confirm(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: Text(context.strings.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),

@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:elite_ring/l10n/strings.dart';
 import 'package:elite_ring/application/app_lifecycle_controller.dart';
 import 'package:elite_ring/application/window_display_controller.dart';
 import 'package:elite_ring/data/providers.dart';
+import 'package:elite_ring/data/settings.dart';
 import 'package:elite_ring/data/settings_repository.dart';
 import 'package:elite_ring/presentation/action_ring.dart';
 import 'package:elite_ring/presentation/settings_screen.dart';
@@ -18,10 +20,21 @@ class EliteRingApp extends ConsumerStatefulWidget {
   }
 }
 
-class _EliteRingAppState extends ConsumerState<EliteRingApp> {
+class _EliteRingAppState extends ConsumerState<EliteRingApp>
+    with WidgetsBindingObserver {
+  @override
+  void didChangeLocales(List<Locale>? locales) => setState(() {});
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(ref.read(appLifecycleControllerProvider).initialize(ref));
   }
 
@@ -48,7 +61,16 @@ class _EliteRingAppState extends ConsumerState<EliteRingApp> {
     final canStartAnimation = ref.watch(canStartGridAnimationProvider);
     final platformServices = ref.watch(appPlatformServicesProvider);
 
+    final language = asyncConfig.value?.language ?? AppLanguage.system;
+    final locale = displayLocale(
+      language,
+      WidgetsBinding.instance.platformDispatcher.locale,
+    );
+    final strings = lookupAppLocalizations(locale);
     return MaterialApp(
+      locale: locale,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       debugShowCheckedModeBanner: false,
       home: Scaffold(
         backgroundColor: Colors.transparent,
@@ -60,7 +82,7 @@ class _EliteRingAppState extends ConsumerState<EliteRingApp> {
                     .when(
                       data: (warning) => warning,
                       loading: () => null,
-                      error: (_, _) => 'Could not monitor config.json.',
+                      error: (_, _) => strings.monitorError,
                     ),
                 onOpenConfig: () async {
                   final file = await ref
@@ -81,9 +103,9 @@ class _EliteRingAppState extends ConsumerState<EliteRingApp> {
                       loading: () => const _LoadingWidget(),
                       error: (_, _) => Container(
                         color: Colors.white,
-                        child: const Text(
-                          'Could not load config.json.',
-                          style: TextStyle(fontSize: 14),
+                        child: Text(
+                          strings.loadError,
+                          style: const TextStyle(fontSize: 14),
                         ),
                       ),
                       data: (config) => ActionRing(

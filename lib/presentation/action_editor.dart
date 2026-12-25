@@ -1,3 +1,4 @@
+import 'package:elite_ring/l10n/strings.dart';
 import 'package:elite_ring/data/settings.dart';
 import 'package:elite_ring/presentation/action_icon.dart';
 import 'package:file_selector/file_selector.dart';
@@ -80,11 +81,14 @@ class _ActionEditorState extends State<_ActionEditor> {
   }
 
   Future<void> _browse({required bool image}) async {
-    const images = XTypeGroup(
-      label: 'Images',
+    final images = XTypeGroup(
+      label: context.strings.images,
       extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'],
     );
-    const apps = XTypeGroup(label: 'Executable', extensions: ['exe']);
+    final apps = XTypeGroup(
+      label: context.strings.executable,
+      extensions: ['exe'],
+    );
     try {
       final file = await openFile(acceptedTypeGroups: [image ? images : apps]);
       if (!mounted || file == null) return;
@@ -98,7 +102,7 @@ class _ActionEditorState extends State<_ActionEditor> {
         }
       });
     } on Exception {
-      if (mounted) setState(() => _error = 'Could not select the file.');
+      if (mounted) setState(() => _error = context.strings.fileError);
     }
   }
 
@@ -130,23 +134,23 @@ class _ActionEditorState extends State<_ActionEditor> {
 
   String? _validate(AppCommandConfig app) {
     if (!widget.secondary && _name.text.trim().isEmpty) {
-      return 'Enter a name.';
+      return context.strings.enterName;
     }
     if (!widget.secondary && _icon.text.trim().isEmpty) {
-      return 'Choose an icon.';
+      return context.strings.chooseIcon;
     }
     if (_unsupported) return null;
-    if (_type == RunTargetType.invalid) return 'Choose a launch type.';
+    if (_type == RunTargetType.invalid) return context.strings.chooseType;
     if (app.runTarget == null && _type != null) {
-      return 'Enter a target or select Auto.';
+      return context.strings.enterTarget;
     }
     if (app.targetExe == null &&
         app.targetClass == null &&
         app.excludeClasses.isEmpty &&
         app.excludeExes.isEmpty) {
-      if (app.forceShowSelector) return 'Set a window filter.';
+      if (app.forceShowSelector) return context.strings.setFilter;
       if (app.runTarget == null) {
-        return 'Enter a target, executable, or window class.';
+        return context.strings.enterFilter;
       }
     }
     return null;
@@ -178,10 +182,10 @@ class _ActionEditorState extends State<_ActionEditor> {
   Widget build(BuildContext context) {
     final isNew = !widget.secondary && widget.action == null;
     final title = widget.secondary
-        ? 'Right-click'
+        ? context.strings.rightClick
         : isNew
-        ? 'Add action'
-        : 'Edit action';
+        ? context.strings.addAction
+        : context.strings.editAction;
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): () =>
@@ -213,9 +217,9 @@ class _ActionEditorState extends State<_ActionEditor> {
                             TextField(
                               autofocus: true,
                               controller: _name,
-                              decoration: const InputDecoration(
-                                labelText: 'Name',
-                                hintText: 'Browser',
+                              decoration: InputDecoration(
+                                labelText: context.strings.name,
+                                hintText: context.strings.browser,
                               ),
                             ),
                           if (!_unsupported)
@@ -227,7 +231,7 @@ class _ActionEditorState extends State<_ActionEditor> {
                         ],
                       ),
                       if (_unsupported)
-                        Text('Read-only command: ${widget.command!.type}')
+                        Text(context.strings.readOnly(widget.command!.type))
                       else
                         _LaunchFields(
                           target: _target,
@@ -263,7 +267,7 @@ class _ActionEditorState extends State<_ActionEditor> {
               _EditorButtons(
                 error: _error,
                 onApply: _apply,
-                label: isNew ? 'Add' : 'Done',
+                label: isNew ? context.strings.add : context.strings.done,
               ),
             ],
           ),
@@ -317,22 +321,25 @@ class _LaunchType extends StatelessWidget {
     key: ValueKey(type),
     initialValue: type,
     isExpanded: true,
-    decoration: const InputDecoration(labelText: 'Launch type'),
+    decoration: InputDecoration(labelText: context.strings.launchType),
     items: [
-      const DropdownMenuItem(value: null, child: Text('Auto')),
-      const DropdownMenuItem(
+      DropdownMenuItem(value: null, child: Text(context.strings.auto)),
+      DropdownMenuItem(
         value: RunTargetType.exe,
-        child: Text('Executable'),
+        child: Text(context.strings.executable),
       ),
-      const DropdownMenuItem(
+      DropdownMenuItem(
         value: RunTargetType.command,
-        child: Text('Command'),
+        child: Text(context.strings.command),
       ),
-      const DropdownMenuItem(value: RunTargetType.appId, child: Text('App ID')),
+      DropdownMenuItem(
+        value: RunTargetType.appId,
+        child: Text(context.strings.appId),
+      ),
       if (type == RunTargetType.invalid)
-        const DropdownMenuItem(
+        DropdownMenuItem(
           value: RunTargetType.invalid,
-          child: Text('Unsupported'),
+          child: Text(context.strings.unsupported),
         ),
     ],
     onChanged: onChanged,
@@ -366,14 +373,14 @@ class _LaunchFields extends StatelessWidget {
         controller: target,
         autofocus: secondary,
         decoration: InputDecoration(
-          labelText: 'Target',
+          labelText: context.strings.target,
           hintText: switch (type) {
             RunTargetType.appId => 'Application User Model ID',
             RunTargetType.command => 'explorer',
             _ => r'C:\Apps\Editor.exe',
           },
           suffixIcon: IconButton(
-            tooltip: 'Browse executables',
+            tooltip: context.strings.browseExe,
             onPressed: onBrowse,
             icon: const Icon(Icons.folder_open_outlined),
           ),
@@ -383,16 +390,16 @@ class _LaunchFields extends StatelessWidget {
         children: [
           TextField(
             controller: exe,
-            decoration: const InputDecoration(
-              labelText: 'Executable name',
+            decoration: InputDecoration(
+              labelText: context.strings.exeName,
               hintText: 'chrome.exe',
             ),
           ),
           TextFormField(
             initialValue: windowClass,
             onChanged: onClassChanged,
-            decoration: const InputDecoration(
-              labelText: 'Window class',
+            decoration: InputDecoration(
+              labelText: context.strings.windowClass,
               hintText: 'Chrome_WidgetWin_1',
             ),
           ),
@@ -421,14 +428,14 @@ class _WindowOptions extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ExpansionTile(
     tilePadding: EdgeInsets.zero,
-    title: const Text('Window filters'),
+    title: Text(context.strings.filters),
     initiallyExpanded:
         selector || excludeClasses.isNotEmpty || excludeExes.isNotEmpty,
     childrenPadding: const EdgeInsets.only(bottom: 12),
     children: [
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
-        title: const Text('Always show window picker'),
+        title: Text(context.strings.alwaysPicker),
         value: selector,
         onChanged: onSelectorChanged,
       ),
@@ -436,12 +443,12 @@ class _WindowOptions extends StatelessWidget {
       _FieldsRow(
         children: [
           _Exclusions(
-            label: 'Excluded executables',
+            label: context.strings.excludeExe,
             initial: excludeExes,
             onChanged: onExesChanged,
           ),
           _Exclusions(
-            label: 'Excluded classes',
+            label: context.strings.excludeClass,
             initial: excludeClasses,
             onChanged: onClassesChanged,
           ),
@@ -479,7 +486,7 @@ class _EditorButtons extends StatelessWidget {
       children: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(context.strings.cancel),
         ),
         FilledButton(onPressed: onApply, child: Text(label)),
       ],
@@ -533,7 +540,10 @@ class _Exclusions extends StatelessWidget {
     onChanged: onChanged,
     minLines: 2,
     maxLines: 4,
-    decoration: InputDecoration(labelText: label, hintText: 'One per line'),
+    decoration: InputDecoration(
+      labelText: label,
+      hintText: context.strings.onePerLine,
+    ),
   );
 }
 
@@ -550,19 +560,19 @@ class _IconPicker extends StatelessWidget {
   final ValueChanged<bool> onChanged;
   final VoidCallback onBrowse;
 
-  static const _presets = [
-    (Icons.apps, 'Apps'),
-    (Icons.public, 'Browser'),
-    (Icons.folder, 'Folder'),
-    (Icons.terminal, 'Terminal'),
-    (Icons.code, 'Code'),
-    (Icons.chat, 'Chat'),
-    (Icons.mail, 'Mail'),
-    (Icons.description, 'Document'),
-    (Icons.image, 'Image'),
-    (Icons.music_note, 'Music'),
-    (Icons.videocam, 'Video'),
-    (Icons.sports_esports, 'Games'),
+  List<(IconData, String)> _presets(BuildContext context) => [
+    (Icons.apps, context.strings.apps),
+    (Icons.public, context.strings.browser),
+    (Icons.folder, context.strings.folder),
+    (Icons.terminal, context.strings.terminal),
+    (Icons.code, context.strings.code),
+    (Icons.chat, context.strings.chat),
+    (Icons.mail, context.strings.mail),
+    (Icons.description, context.strings.document),
+    (Icons.image, context.strings.image),
+    (Icons.music_note, context.strings.music),
+    (Icons.videocam, context.strings.video),
+    (Icons.sports_esports, context.strings.games),
   ];
 
   @override
@@ -574,7 +584,7 @@ class _IconPicker extends StatelessWidget {
         Wrap(
           spacing: 4,
           children: [
-            for (final (icon, name) in _presets)
+            for (final (icon, name) in _presets(context))
               IconButton.filledTonal(
                 tooltip: name,
                 isSelected: value == icon.codePoint.toString(),
@@ -593,9 +603,9 @@ class _IconPicker extends StatelessWidget {
               controller: controller,
               onChanged: (_) => onChanged(color),
               decoration: InputDecoration(
-                labelText: 'Icon code or image path',
+                labelText: context.strings.iconPath,
                 suffixIcon: IconButton(
-                  tooltip: 'Browse images',
+                  tooltip: context.strings.browseImages,
                   onPressed: onBrowse,
                   icon: const Icon(Icons.add_photo_alternate_outlined),
                 ),
@@ -604,7 +614,7 @@ class _IconPicker extends StatelessWidget {
             if (int.tryParse(value) == null)
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Original colors'),
+                title: Text(context.strings.originalColors),
                 value: color,
                 onChanged: (value) => onChanged(value ?? false),
               ),

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:elite_ring/data/settings.dart';
 import 'package:elite_ring/data/settings_draft.dart';
 import 'package:elite_ring/data/settings_repository.dart';
+import 'package:elite_ring/l10n/strings.dart';
 import 'package:elite_ring/presentation/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -52,13 +53,70 @@ void main() {
         return config;
       },
     );
-    await tester.tap(find.text("Move windows to the cursor's monitor"));
+    final placement = find.text("Move windows to the cursor's monitor");
+    await tester.drag(find.byType(ListView).first, const Offset(0, -500));
+    await tester.pumpAndSettle();
+    await tester.tap(placement);
     await tester.pumpAndSettle();
     expect(config.moveToCursorMonitor, isTrue);
     expect(saved, isNull);
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(saved!.moveToCursorMonitor, isFalse);
+  });
+
+  test('uses English for unsupported locales and honors explicit Japanese', () {
+    const system = Locale('fr', 'FR');
+    expect(displayLocale(AppLanguage.system, system), const Locale('en'));
+    expect(displayLocale(AppLanguage.ja, system), const Locale('ja'));
+  });
+
+  testWidgets('Japanese system UI switches to English on Apply', (
+    tester,
+  ) async {
+    var config = RingConfig(layers: []);
+    await tester.pumpWidget(
+      StatefulBuilder(
+        builder: (context, rebuild) {
+          return MaterialApp(
+            locale: displayLocale(config.language, const Locale('ja', 'JP')),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: SettingsScreen(
+              config: AsyncData(config),
+              onOpenConfig: () async {},
+              onClose: () {},
+              onSave: (draft) async {
+                rebuild(
+                  () =>
+                      config = RingConfig(layers: [], language: draft.language),
+                );
+                return config;
+              },
+            ),
+          );
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('アクション'), findsOneWidget);
+    expect(find.text('リング表示キー'), findsOneWidget);
+    final language = find.text('システム設定に従う');
+    await tester.drag(find.byType(ListView).first, const Offset(0, -500));
+    await tester.pumpAndSettle();
+    expect(find.text('すべてのアプリアクションに適用'), findsNothing);
+    await tester.tap(language);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('English').last);
+    await tester.pumpAndSettle();
+    expect(config.language, AppLanguage.system);
+    await tester.tap(find.text('適用'));
+    await tester.pumpAndSettle();
+    expect(config.language, AppLanguage.en);
+    expect(find.text('Actions'), findsOneWidget);
+    await tester.drag(find.byType(ListView).first, const Offset(0, 500));
+    await tester.pumpAndSettle();
+    expect(find.text('Record shortcut'), findsOneWidget);
   });
 
   RingConfig configWithAction(String label) {

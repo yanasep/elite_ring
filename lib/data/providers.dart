@@ -1,5 +1,8 @@
+import 'package:elite_ring/l10n/strings.dart';
 import 'package:elite_ring/data/command_executor.dart';
 import 'package:elite_ring/data/settings_repository.dart';
+import 'package:elite_ring/data/settings.dart';
+import 'package:flutter/widgets.dart';
 import 'package:elite_ring/platform/app_platform_services.dart';
 import 'package:elite_ring/platform/current_platform_services.dart';
 import 'package:elite_ring/platform/window_candidate.dart';
@@ -111,10 +114,26 @@ final appPlatformServicesProvider = Provider<AppPlatformServices>((ref) {
   return createAppPlatformServices();
 });
 
+/// Native menus and notifications resolve the current locale when displayed.
+final nativeStringsProvider = Provider<AppLocalizations Function()>((ref) {
+  return () {
+    final language =
+        ref.read(configRepositoryProvider).value?.language ??
+        AppLanguage.system;
+    return lookupAppLocalizations(
+      displayLocale(
+        language,
+        WidgetsBinding.instance.platformDispatcher.locale,
+      ),
+    );
+  };
+});
+
 // --- CommandExecutor ---
 final commandExecutorProvider = Provider<CommandExecutor>((ref) {
   final platformServices = ref.watch(appPlatformServicesProvider);
   return platformServices.createCommandExecutor(
+    strings: ref.watch(nativeStringsProvider),
     moveToCursorMonitor: ref.watch(
       configRepositoryProvider.select(
         (config) => config.value?.moveToCursorMonitor ?? true,

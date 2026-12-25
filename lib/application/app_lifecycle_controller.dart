@@ -44,6 +44,7 @@ final class AppLifecycleController {
     ref.listenManual(settingsVisibleProvider, (_, _) => updateBinding());
 
     await platformServices.initializeTray(
+      strings: ref.read(nativeStringsProvider),
       onSettings: () {
         if (ref.read(actionRingVisibleProvider)) return;
         ref.read(settingsVisibleProvider.notifier).updateValue(true);

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:ffi';
+import 'package:elite_ring/l10n/strings.dart';
 import 'package:elite_ring/platform/window_candidate.dart';
 import 'package:elite_ring/util/win_thumbnail_utility.dart';
 import 'package:elite_ring/util/win_utility.dart';
@@ -191,10 +192,10 @@ class _WindowsThumbnailGridState extends State<WindowsThumbnailGrid>
         onTap: _handleBackgroundTap,
         child: Container(
           color: Colors.black.withAlpha(178),
-          child: const Center(
+          child: Center(
             child: Text(
-              'No Windows Detected',
-              style: TextStyle(fontSize: 18, color: Colors.white70),
+              context.strings.noWindows,
+              style: const TextStyle(fontSize: 18, color: Colors.white70),
             ),
           ),
         ),

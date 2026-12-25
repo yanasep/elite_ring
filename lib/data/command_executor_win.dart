@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:elite_ring/l10n/strings.dart';
 import 'package:elite_ring/data/command_executor.dart';
 import 'package:elite_ring/data/settings.dart';
 import 'package:elite_ring/platform/app_platform_services.dart';
@@ -12,23 +13,17 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 class CommandExecutorWindows implements CommandExecutor {
-  static const _launchFailureTitle = 'Application launch failed';
-  static const _emptyLaunchTargetMessage = 'No launch target configured.';
-  static const _applicationNotFoundMessage = 'Application not found.';
-  static const _windowNotFoundMessage =
-      'The application started, but its window could not be found.';
-  static const _applicationStartFailedMessage =
-      'The application could not be started.';
-  static const _invalidLaunchTargetTypeMessage = 'Invalid launch target type.';
-
+  final AppLocalizations Function() _strings;
   final WindowSelectionHandler _selectWindows;
 
   final bool _moveToCursorMonitor;
 
   CommandExecutorWindows({
+    required AppLocalizations Function() strings,
     required WindowSelectionHandler selectWindows,
     required bool moveToCursorMonitor,
-  }) : _selectWindows = selectWindows,
+  }) : _strings = strings,
+       _selectWindows = selectWindows,
        _moveToCursorMonitor = moveToCursorMonitor;
 
   @override
@@ -41,9 +36,9 @@ class CommandExecutorWindows implements CommandExecutor {
         case UnknownCommandConfig():
           debugPrint('Unknown command type: ${command.type}');
           final message = command.type.isEmpty
-              ? 'Action type not specified'
-              : 'Invalid action type: ${command.type}';
-          showToast('Action failed', message);
+              ? _strings().noAction
+              : _strings().invalidActionType(command.type);
+          showToast(_strings().actionFailed, message);
           break;
       }
     } catch (e) {
@@ -105,11 +100,11 @@ class CommandExecutorWindows implements CommandExecutor {
       final runTarget = command.runTarget?.trim();
       final runTargetType = command.runTargetType;
       if (runTarget == null || runTarget.isEmpty) {
-        await _showLaunchFailure(_emptyLaunchTargetMessage);
+        await _showLaunchFailure(_strings().noTarget);
         return;
       }
       if (runTargetType == RunTargetType.invalid) {
-        await _showLaunchFailure(_invalidLaunchTargetTypeMessage);
+        await _showLaunchFailure(_strings().invalidType);
         return;
       }
 
@@ -120,15 +115,15 @@ class CommandExecutorWindows implements CommandExecutor {
         debugPrint('Failed to start application: $error');
         final message =
             error is ProcessException && _isApplicationNotFound(error)
-            ? _applicationNotFoundMessage
-            : _applicationStartFailedMessage;
+            ? _strings().notFound
+            : _strings().startFailed;
         await _showLaunchFailure(message);
         return;
       }
 
       final hwnd = await _waitForLaunchedWindow(processId, command);
       if (hwnd == 0) {
-        await _showLaunchFailure(_windowNotFoundMessage);
+        await _showLaunchFailure(_strings().noWindow);
         return;
       }
 
@@ -158,7 +153,7 @@ class CommandExecutorWindows implements CommandExecutor {
   }
 
   Future<void> _showLaunchFailure(String message) {
-    return showToast(_launchFailureTitle, message);
+    return showToast(_strings().launchFailed, message);
   }
 
   bool _isApplicationNotFound(ProcessException error) {

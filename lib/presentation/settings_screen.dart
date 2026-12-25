@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:elite_ring/l10n/strings.dart';
 import 'package:elite_ring/data/settings.dart';
 import 'package:elite_ring/data/settings_draft.dart';
 import 'package:elite_ring/presentation/action_settings.dart';
@@ -61,8 +62,8 @@ class SettingsScreen extends StatelessWidget {
                   padding: const EdgeInsets.all(24),
                   child: SelectableText(
                     e is FormatException
-                        ? 'Could not load config.json.\n${e.message}'
-                        : 'Could not load config.json.',
+                        ? '${context.strings.loadError}\n${configMessage(context.strings, e.message)}'
+                        : context.strings.loadError,
                   ),
                 ),
               ),
@@ -137,15 +138,15 @@ class _SettingsPanelState extends State<_SettingsPanel> {
     final discard = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Discard local changes?'),
+        title: Text(context.strings.discard),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: Text(context.strings.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Reload'),
+            child: Text(context.strings.reload),
           ),
         ],
       ),
@@ -177,8 +178,8 @@ class _SettingsPanelState extends State<_SettingsPanel> {
         setState(() {
           _saving = false;
           _error = error is FormatException
-              ? 'Could not save. ${error.message}'
-              : 'Could not save config.json.';
+              ? '${context.strings.saveFailed} ${configMessage(context.strings, error.message)}'
+              : context.strings.saveError;
           _sync();
         });
       }
@@ -204,10 +205,10 @@ class _SettingsPanelState extends State<_SettingsPanel> {
         widget.fileWarning ??
         _error ??
         (_conflict
-            ? 'Conflicting edits in config.json.'
+            ? context.strings.conflict
             : valid
             ? null
-            : 'Close distance must exceed the dead zone.');
+            : context.strings.distanceError);
     return CallbackShortcuts(
       bindings: {
         if (close != null)
@@ -226,11 +227,11 @@ class _SettingsPanelState extends State<_SettingsPanel> {
                 onClose: close,
                 onOpenConfig: _saving ? null : widget.onOpenConfig,
               ),
-              const TabBar(
+              TabBar(
                 tabs: [
-                  Tab(text: 'Ring'),
-                  Tab(text: 'Actions'),
-                  Tab(text: 'Right-click'),
+                  Tab(text: context.strings.ring),
+                  Tab(text: context.strings.actions),
+                  Tab(text: context.strings.rightClick),
                 ],
               ),
               Expanded(
@@ -285,7 +286,7 @@ class _SettingsPanelState extends State<_SettingsPanel> {
                         constraints: const BoxConstraints(maxHeight: 70),
                         child: SingleChildScrollView(
                           child: Text(
-                            warning,
+                            configMessage(context.strings, warning),
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(
                                   color: Theme.of(context).colorScheme.error,
@@ -296,18 +297,21 @@ class _SettingsPanelState extends State<_SettingsPanel> {
                     if (_conflict && widget.fileWarning == null)
                       TextButton(
                         onPressed: _reload,
-                        child: const Text('Reload'),
+                        child: Text(context.strings.reload),
                       ),
-                    TextButton(onPressed: close, child: const Text('Cancel')),
+                    TextButton(
+                      onPressed: close,
+                      child: Text(context.strings.cancel),
+                    ),
                     OutlinedButton(
                       onPressed: canSave
                           ? () => _save(closeAfterSave: false)
                           : null,
-                      child: const Text('Apply'),
+                      child: Text(context.strings.apply),
                     ),
                     FilledButton(
                       onPressed: canSave ? _save : null,
-                      child: const Text('Save'),
+                      child: Text(context.strings.save),
                     ),
                   ],
                 ),
@@ -332,11 +336,11 @@ class _TitleBar extends StatelessWidget {
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Could not open config.json'),
+          title: Text(context.strings.openError),
           content: Text(
             error is PathNotFoundException
-                ? 'Save your settings first.'
-                : 'Check the default app for JSON files.',
+                ? context.strings.saveFirst
+                : context.strings.checkJson,
           ),
           actions: [
             TextButton(
@@ -365,17 +369,17 @@ class _TitleBar extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                'Elite Ring  /  Settings',
+                context.strings.settingsTitle,
                 style: theme.textTheme.titleMedium,
               ),
             ),
             IconButton(
-              tooltip: 'Open config.json',
+              tooltip: context.strings.openConfig,
               onPressed: onOpenConfig == null ? null : () => _open(context),
               icon: const Icon(Icons.file_open_outlined),
             ),
             IconButton(
-              tooltip: 'Close',
+              tooltip: context.strings.close,
               onPressed: onClose,
               icon: const Icon(Icons.close),
             ),
@@ -408,22 +412,12 @@ class _LayoutSettings extends StatelessWidget {
           children: [
             if (narrow) SizedBox(height: 220, child: preview),
             ActivationSettings(draft: draft, onChanged: onChanged),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text("Move windows to the cursor's monitor"),
-              subtitle: const Text('Applies to all app actions'),
-              value: draft.moveToCursorMonitor,
-              onChanged: (value) {
-                draft.moveToCursorMonitor = value;
-                onChanged();
-              },
-            ),
             const Divider(height: 24),
-            for (final (key, label, minValue, maxValue) in const [
-              ('radius', 'Radius', 40.0, 190.0),
-              ('iconSize', 'Icon size', 16.0, 96.0),
-              ('innerRadius', 'Dead zone', 0.0, 180.0),
-              ('outerRadius', 'Close distance', 1.0, 500.0),
+            for (final (key, label, minValue, maxValue) in [
+              ('radius', context.strings.radius, 40.0, 190.0),
+              ('iconSize', context.strings.iconSize, 16.0, 96.0),
+              ('innerRadius', context.strings.deadZone, 0.0, 180.0),
+              ('outerRadius', context.strings.closeDistance, 1.0, 500.0),
             ]) ...[
               Row(
                 children: [
@@ -447,6 +441,41 @@ class _LayoutSettings extends StatelessWidget {
                 },
               ),
             ],
+            const Divider(height: 32),
+            DropdownButtonFormField<AppLanguage>(
+              key: ValueKey(draft.language),
+              initialValue: draft.language,
+              decoration: InputDecoration(labelText: context.strings.language),
+              isExpanded: true,
+              items: [
+                DropdownMenuItem(
+                  value: AppLanguage.system,
+                  child: Text(context.strings.system),
+                ),
+                const DropdownMenuItem(
+                  value: AppLanguage.en,
+                  child: Text('English'),
+                ),
+                const DropdownMenuItem(
+                  value: AppLanguage.ja,
+                  child: Text('日本語'),
+                ),
+              ],
+              onChanged: (language) {
+                if (language == null) return;
+                draft.language = language;
+                onChanged();
+              },
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(context.strings.moveWindows),
+              value: draft.moveToCursorMonitor,
+              onChanged: (value) {
+                draft.moveToCursorMonitor = value;
+                onChanged();
+              },
+            ),
           ],
         );
         if (narrow) return fields;

@@ -89,6 +89,11 @@ class ConfigRepository extends AsyncNotifier<RingConfig> {
 
     return RingConfig(
       source: data,
+      language: switch (data['language']) {
+        'ja' => AppLanguage.ja,
+        'en' => AppLanguage.en,
+        _ => AppLanguage.system,
+      },
       moveToCursorMonitor: data['moveToCursorMonitor'] as bool? ?? true,
       activationKeys: RingConfig.parseKeys(data['activationKeys']),
       layers: layers,

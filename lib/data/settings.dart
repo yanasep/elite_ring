@@ -1,4 +1,10 @@
+/// Display language, with automatic selection for existing configurations.
+enum AppLanguage { system, en, ja }
+
 class RingConfig {
+  /// Shared display language for the window, tray and notifications.
+  final AppLanguage language;
+
   /// Moves activated windows to the pointer's monitor for all actions.
   final bool moveToCursorMonitor;
 
@@ -37,6 +43,7 @@ class RingConfig {
 
   RingConfig({
     this.source = const {},
+    this.language = AppLanguage.system,
     required this.layers,
     this.activationKeys = defaultKeys,
     this.moveToCursorMonitor = true,

@@ -1,6 +1,7 @@
 import 'dart:ffi';
 import 'dart:io';
 
+import 'package:elite_ring/l10n/strings.dart';
 import 'package:elite_ring/data/command_executor.dart';
 import 'package:elite_ring/data/command_executor_win.dart';
 import 'package:elite_ring/data/settings.dart';
@@ -49,6 +50,7 @@ final class WindowsPlatformServices implements AppPlatformServices {
 
   @override
   Future<void> initializeTray({
+    required AppLocalizations Function() strings,
     required VoidCallback onSettings,
     required VoidCallback onRefresh,
     required VoidCallback onExit,
@@ -61,18 +63,26 @@ final class WindowsPlatformServices implements AppPlatformServices {
       toolTip: 'Elite Ring',
     );
 
-    final menu = Menu();
-    await menu.buildFrom([
-      MenuItemLabel(label: 'Settings', onClicked: (_) => onSettings()),
-      MenuItemLabel(label: 'Refresh', onClicked: (_) => onRefresh()),
-      MenuSeparator(),
-      MenuItemLabel(label: 'Exit', onClicked: (_) => onExit()),
-    ]);
+    final menus = <String, Future<Menu>>{};
+    Future<Menu> buildMenu(AppLocalizations labels) async {
+      final menu = Menu();
+      await menu.buildFrom([
+        MenuItemLabel(label: labels.settings, onClicked: (_) => onSettings()),
+        MenuItemLabel(label: labels.refresh, onClicked: (_) => onRefresh()),
+        MenuSeparator(),
+        MenuItemLabel(label: labels.exit, onClicked: (_) => onExit()),
+      ]);
+      return menu;
+    }
 
-    await systemTray.setContextMenu(menu);
-
-    systemTray.registerSystemTrayEventHandler((eventName) {
+    systemTray.registerSystemTrayEventHandler((eventName) async {
       if (eventName == 'right-click') {
+        final labels = strings();
+        final menu = await menus.putIfAbsent(
+          labels.localeName,
+          () => buildMenu(labels),
+        );
+        await systemTray.setContextMenu(menu);
         systemTray.popUpContextMenu();
       }
     });
@@ -158,10 +168,12 @@ final class WindowsPlatformServices implements AppPlatformServices {
 
   @override
   CommandExecutor createCommandExecutor({
+    required AppLocalizations Function() strings,
     required bool moveToCursorMonitor,
     required WindowSelectionHandler selectWindows,
   }) {
     return CommandExecutorWindows(
+      strings: strings,
       selectWindows: selectWindows,
       moveToCursorMonitor: moveToCursorMonitor,
     );

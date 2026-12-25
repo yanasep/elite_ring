@@ -40,6 +40,31 @@ void main() {
     command: command ?? const AppCommandConfig(targetExe: 'program.exe'),
   );
 
+  test('language defaults to system and survives save and reload', () async {
+    var draft = await open();
+    expect(draft.language, AppLanguage.system);
+    for (final language in [
+      AppLanguage.ja,
+      AppLanguage.en,
+      AppLanguage.system,
+    ]) {
+      draft.language = language;
+      expect(draft.hasChanges, isTrue);
+      await repo.save(draft);
+      await repo.loadSettings();
+      draft = SettingsDraft(
+        container.read(configRepositoryProvider).requireValue,
+      );
+      expect(draft.language, language);
+      expect(draft.hasChanges, isFalse);
+    }
+    draft.language = AppLanguage.en;
+    expect(
+      draft.rebase(RingConfig(layers: [], language: AppLanguage.ja)),
+      isNull,
+    );
+  });
+
   test(
     'activation shortcut round trips and detects concurrent edits',
     () async {
